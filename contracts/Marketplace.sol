@@ -33,7 +33,12 @@ contract Marketplace {
     mapping(uint256 => Order) public orders;
     uint256 public productCount;
     uint256 public orderCount;
+    event ProductAdded(uint256 indexed productId, string name, uint256 price, uint256 stock);
     constructor() {
         seller = msg.sender;
+    }
+    modifier onlySeller() {
+        require(msg.sender == seller, "Only seller can perform this action");
+        _;
     }
 }
