@@ -12,6 +12,23 @@ describe("Marketplace", function () {
 
     return { marketplace, seller, buyer, courier, outsider };
   }
+  async function createOrder() {
+    const context = await deployMarketplace();
+
+    const { marketplace, buyer } = context;
+
+    const price = ethers.parseEther("0.05");
+    const quantity = 2n;
+    const totalPrice = price * quantity;
+
+    await marketplace.addProduct("Keyboard", price, 10n);
+
+    await marketplace
+      .connect(buyer)
+      .placeOrder(1n, quantity, { value: totalPrice });
+
+    return { ...context, price, quantity, totalPrice };
+  }
   describe("Deployment", function () {
     it("Should set the correct seller", async function () {
       const { marketplace, seller } = await deployMarketplace();
