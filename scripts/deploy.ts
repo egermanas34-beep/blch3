@@ -15,3 +15,20 @@ console.log("Contract address:", await marketplace.getAddress());
 console.log("Seller address:", seller.address);
 console.log("Buyer address:", buyer.address);
 console.log("Courier address:", courier.address);
+
+console.log("\nAdding initial products...");
+
+await (
+  await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n)
+).wait();
+
+await (
+  await marketplace.addProduct("Mouse", ethers.parseEther("0.03"), 20n)
+).wait();
+
+await (
+  await marketplace.addProduct("Monitor", ethers.parseEther("0.2"), 5n)
+).wait();
+
+console.log("Initial products added successfully!");
+console.log("Total products:", (await marketplace.productCount()).toString());
