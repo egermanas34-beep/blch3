@@ -61,4 +61,17 @@ contract Marketplace {
         });
         emit ProductAdded(productCount, name, price, stock);
     }
+    function updatePrice(uint256 productId, uint256 newPrice) external onlySeller productExists(productId)
+    {
+        require(newPrice > 0, "New price must be greater than zero");
+        uint256 oldPrice = products[productId].price;
+        products[productId].price = newPrice;
+        emit ProductPriceUpdated(productId, oldPrice, newPrice);
+    }
+    function restockProduct(uint256 productId, uint256 amount) external onlySeller productExists(productId)
+    {
+        require(amount > 0, "Amount must be greater than zero");
+        products[productId].stock += amount;
+        emit ProductRestocked(productId, amount, products[productId].stock);
+    }
 }
