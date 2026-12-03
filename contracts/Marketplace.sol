@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 contract Marketplace {
-    address public seller; // The address of the seller (contract owner)
+    address public  immutable seller; // The address of the seller (contract owner)
     enum OrderStatus {
         Ordered,
         Confirmed,
@@ -45,7 +45,7 @@ contract Marketplace {
     event ProductAdded(uint256 indexed productId, string name, uint256 price, uint256 stock); // Event emitted when a new product is added
     event ProductPriceUpdated(uint256 indexed productId, uint256 oldPrice, uint256 newPrice); // Event emitted when a product price is updated
     event ProductRestocked(uint256 indexed productId, uint256 addedStock, uint256 newStock); // Event emitted when a product is restocked
-    event OrderPlaced(uint256 indexed orderId, uint256 indexed productId, address indexed buyer, uint256 quntity, uint256 totalPrice); // Event emitted when a new order is placed
+    event OrderPlaced(uint256 indexed orderId, uint256 indexed productId, address indexed buyer, uint256 quantity, uint256 totalPrice); // Event emitted when a new order is placed
     event ProductStatusUpdated(uint256 indexed productId, bool active); // Event emitted when a product status is updated
     event OrderConfirmed(uint256 indexed orderId, uint256 deadline); // Event emitted when an order is confirmed by the seller
     event CourierAssigned(uint256 indexed orderId, address indexed courier); // Event emitted when a courier is assigned to an order by the seller
@@ -69,7 +69,7 @@ contract Marketplace {
         require(productId > 0 && productId <= productCount, "Product does not exist");
         _;
     } // Modifier to check if a product exists
-    modifier OrderExists(uint256 orderId) {
+    modifier orderExists(uint256 orderId) {
         require(orderId > 0 && orderId <= orderCount, "Order does not exist");
         _;
     } // Modifier to check if an order exists   
@@ -145,14 +145,14 @@ contract Marketplace {
         products[productId].active = active;
         emit ProductStatusUpdated(productId, active);
     } // Function to set the active status of a product
-    function confirmOrder(uint256 orderId) external onlySeller OrderExists(orderId) inStatus(orderId, OrderStatus.Ordered)
+    function confirmOrder(uint256 orderId) external onlySeller orderExists(orderId) inStatus(orderId, OrderStatus.Ordered)
     {
         Order storage order = orders[orderId];
         order.status = OrderStatus.Confirmed;
         order.deadline = block.timestamp + DELIVERY_PERIOD;
         emit OrderConfirmed(orderId, order.deadline);
     } // Function to confirm an order by the seller
-    function assignCourier(uint256 orderId,address courier)external onlySeller OrderExists(orderId) inStatus(orderId, OrderStatus.Confirmed)
+    function assignCourier(uint256 orderId,address courier)external onlySeller orderExists(orderId) inStatus(orderId, OrderStatus.Confirmed)
     {
         Order storage order = orders[orderId];
 
@@ -166,7 +166,7 @@ contract Marketplace {
 
         emit CourierAssigned(orderId, courier);
     } // Function to assign a courier to an order by the seller
-    function markDelivered(uint256 orderId)external OrderExists(orderId) onlyCourier(orderId) inStatus(orderId, OrderStatus.Shipped)
+    function markDelivered(uint256 orderId)external orderExists(orderId) onlyCourier(orderId) inStatus(orderId, OrderStatus.Shipped)
     {
      Order storage order = orders[orderId];
 
@@ -176,7 +176,7 @@ contract Marketplace {
 
      emit OrderDelivered(orderId, msg.sender);
     } // Function to mark an order as delivered by the assigned courier
-    function confirmReceipt(uint256 orderId)external OrderExists(orderId) onlyBuyer(orderId) inStatus(orderId, OrderStatus.Delivered)
+    function confirmReceipt(uint256 orderId)external orderExists(orderId) onlyBuyer(orderId) inStatus(orderId, OrderStatus.Delivered)
     {
         Order storage order = orders[orderId];
 
@@ -185,7 +185,7 @@ contract Marketplace {
 
         emit ReceiptConfirmed(orderId, msg.sender, order.totalPrice);
     } // Function to confirm receipt of an order by the buyer
-    function cancelOrder(uint256 orderId)external OrderExists(orderId) onlyBuyer(orderId) inStatus(orderId, OrderStatus.Ordered)
+    function cancelOrder(uint256 orderId)external orderExists(orderId) onlyBuyer(orderId) inStatus(orderId, OrderStatus.Ordered)
     {
         Order storage order = orders[orderId];
 
@@ -195,7 +195,7 @@ contract Marketplace {
 
         emit OrderCancelled(orderId, msg.sender, order.totalPrice);
     } // Function to cancel an order by the buyer
-    function refundExpiredOrder(uint256 orderId)external OrderExists(orderId) onlyBuyer(orderId)
+    function refundExpiredOrder(uint256 orderId)external orderExists(orderId) onlyBuyer(orderId)
     {
         Order storage order = orders[orderId];
 
