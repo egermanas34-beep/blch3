@@ -133,6 +133,7 @@ Tuomet pardavėjas gali atsiimti jam priklausančias lėšas.
 ### Alternatyvūs scenarijus
 
 ![Alternatyvus scenarijus](docs/alternatyvus_scenarijus.png)
+
 Diagramoje pateikiamas alternatyvus scenarijus:
 dar nepatvirtinto užsakymo atšaukimas ir lėšų grąžinimas. Šiuo atveju pirkėjui
 priskiriamos lėšos, kurias jis gali atsiimti iškvietęs
