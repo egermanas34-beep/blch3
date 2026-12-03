@@ -33,12 +33,16 @@ contract Marketplace {
     mapping(uint256 => Order) public orders; // mapping to hold orders with orderId as key
     uint256 public productCount; // mapping to hold the total number of products
     uint256 public orderCount; // mapping to hold the total number of orders
-    uint256 public constant DELIVERY_PERION = 7 days; // constant to define the delivery period for an order
+    uint256 public constant DELIVERY_PERIOD = 7 days; // constant to define the delivery period for an order
     event ProductAdded(uint256 indexed productId, string name, uint256 price, uint256 stock); // Event emitted when a new product is added
     event ProductPriceUpdated(uint256 indexed productId, uint256 oldPrice, uint256 newPrice); // Event emitted when a product price is updated
     event ProductRestocked(uint256 indexed productId, uint256 addedStock, uint256 newStock); // Event emitted when a product is restocked
     event OrderPlaced(uint256 indexed orderId, uint256 indexed productId, address indexed buyer, uint256 quntity, uint256 totalPrice); // Event emitted when a new order is placed
     event ProductStatusUpdated(uint256 indexed productId, bool active); // Event emitted when a product status is updated
+    event OrderConfirmed(uint256 indexed orderId, uint256 deadline); // Event emitted when an order is confirmed by the seller
+    event CourierAssigned(uint256 indexed orderId, address indexed courier); // Event emitted when a courier is assigned to an order by the seller
+    event OrderDelivered(uint256 indexed orderId, address indexed courier); // Event emitted when an order is delivered by the courier
+    event ReceiptConfirmed(uint256 indexed orderId, address indexed buyer, uint256 totalPrice); // Event emitted when a receipt is confirmed for an order 
     constructor() {
         seller = msg.sender;
     } // Constructor to set the seller as the contract deployer
@@ -54,6 +58,24 @@ contract Marketplace {
         require(orderId > 0 && orderId <= orderCount, "Order does not exist");
         _;
     } // Modifier to check if an order exists   
+    modifier onlyBuyer(uint256 orderId) {
+    require(
+        msg.sender == orders[orderId].buyer,
+        "Only order buyer can perform this action");
+        _;
+    }// Modifier to restrict access to only the buyer of an order
+    modifier onlyCourier(uint256 orderId) {
+    require(
+        msg.sender == orders[orderId].courier,
+        "Only assigned courier can perform this action");
+        _;
+    }// Modifier to restrict access to only the assigned courier of an order
+    modifier inStatus(uint256 orderId, OrderStatus expectedStatus) {
+    require(
+        orders[orderId].status == expectedStatus,
+        "Invalid order status");
+        _;
+    }// Modifier to check if an order is in the expected status
     function addProduct( string memory name, uint256 price, uint256 stock) external onlySeller{
         require(bytes(name).length > 0, "Product name cannot be empty");
         require(price > 0, "Product price must be greater than zero");
@@ -108,4 +130,11 @@ contract Marketplace {
         products[productId].active = active;
         emit ProductStatusUpdated(productId, active);
     } // Function to set the active status of a product
+    function confirmOrder(uint256 orderId) external onlySeller OrderExists(orderId) inStatus(orderId, OrderStatus.Ordered)
+    {
+        Order storage order = orders[orderId];
+        order.status = OrderStatus.Confirmed;
+        order.deadline = block.timestamp + DELIVERY_PERIOD;
+        emit OrderConfirmed(orderId, order.deadline);
+    }
 }
