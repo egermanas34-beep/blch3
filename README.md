@@ -1,57 +1,20 @@
-# Sample Hardhat 3 Project (`mocha` and `ethers`)
+# Blokų grandinių 3 užzuotis - decentralizuota aplikacija
 
-This project showcases a Hardhat 3 project using `mocha` for tests and the `ethers` library for Ethereum interactions.
+## Projekto aprašymas
 
-To learn more about Hardhat 3, please visit the [Getting Started guide](https://hardhat.org/docs/getting-started#getting-started-with-hardhat-3). To share your feedback, join our [Hardhat 3](https://hardhat.org/hardhat3-telegram-group) Telegram group or [open an issue](https://github.com/NomicFoundation/hardhat/issues/new) in our GitHub issue tracker.
+Šio projekto tikslas - sukurti decentralizuotą prekių pirkimo ir pristatymo sistemą, naudojant Ethereum blokų grandinės technologiją ir Solidity programavimo kalba realizuotą išmaniąją sutartį.
+Sistema leidžia pardavėjui skelbti prekes, pirkėjams jas įsigyti, o kurjeriams patvirtinti jų pristatymą. Išmanioji sutartis laikinai saugo pirkėjo sumokėtas lėšas ir užtikrina, kad jos pardavėjui taptų prieinamos tik įvykdžius nustatytas užsakymo sąlygas.
 
-## Project Overview
+## Sprendžiama problema
 
-This example project includes:
+Įprastame elektroninės prekybos procese pirkėjas turi pasitikėti pardavėju, atsakingu už mokėjimų administravimą. Decentralizuotoje sistemoje mokėjimų ir užsakymų valdymo taisyklės realizuojamos išmanioje sutartyje. Tokiu būdu siekiama sumažinti nesąžiningų veiksmų riziką ir užtikrinti skaidresnį prekybos procesą.
 
-- A simple Hardhat configuration file.
-- Foundry-compatible Solidity unit tests.
-- TypeScript integration tests using `mocha` and ethers.js
-- Examples demonstrating how to connect to different types of networks, including locally simulating OP mainnet.
+## Naudojamos technologijos
 
-## Usage
-
-### Running Tests
-
-To run all the tests in the project, execute the following command:
-
-```shell
-npx hardhat test
-```
-
-You can also selectively run the Solidity or `mocha` tests:
-
-```shell
-npx hardhat test solidity
-npx hardhat test mocha
-```
-
-### Make a deployment to Sepolia
-
-This project includes an example Ignition module to deploy the contract. You can deploy this module to a locally simulated chain or to Sepolia.
-
-To run the deployment to a local chain:
-
-```shell
-npx hardhat ignition deploy ignition/modules/Counter.ts
-```
-
-To run the deployment to Sepolia, you need an account with funds to send the transaction. The provided Hardhat configuration includes a Configuration Variable called `SEPOLIA_PRIVATE_KEY`, which you can use to set the private key of the account you want to use.
-
-You can set the `SEPOLIA_PRIVATE_KEY` variable using the `hardhat-keystore` plugin or by setting it as an environment variable.
-
-To set the `SEPOLIA_PRIVATE_KEY` config variable using `hardhat-keystore`:
-
-```shell
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-```
-
-After setting the variable, you can run the deployment with the Sepolia network:
-
-```shell
-npx hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
-```
+Solidity
+ethereum
+Hardhat 3.24.0
+Node.js 24.23.0
+npm 11.21.3
+ethers.js
+Mocha
