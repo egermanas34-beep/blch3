@@ -294,5 +294,106 @@ describe("Marketplace", function () {
         await ethers.provider.getBalance(await marketplace.getAddress()),
       ).to.equal(0n);
     });
+    it("Should prevent buyers from confirming orders", async function () {
+      const { marketplace, buyer } = await createOrder();
+
+      await expect(
+        marketplace.connect(buyer).confirmOrder(1n),
+      ).to.be.revertedWith("Only seller can perform this action");
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Ordered,
+      );
+    });
+
+    it("Should reject invalid courier addresses", async function () {
+      const { marketplace, buyer, seller } = await createOrder();
+
+      await marketplace.confirmOrder(1n);
+
+      await expect(
+        marketplace.assignCourier(1n, ethers.ZeroAddress),
+      ).to.be.revertedWith("Invalid courier address");
+
+      await expect(
+        marketplace.assignCourier(1n, seller.address),
+      ).to.be.revertedWith("Seller cannot be courier");
+
+      await expect(
+        marketplace.assignCourier(1n, buyer.address),
+      ).to.be.revertedWith("Buyer cannot be courier");
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Confirmed,
+      );
+    });
+
+    it("Should prevent outsiders from marking orders as delivered", async function () {
+      const { marketplace, courier, outsider } = await createOrder();
+
+      await marketplace.confirmOrder(1n);
+      await marketplace.assignCourier(1n, courier.address);
+
+      await expect(
+        marketplace.connect(outsider).markDelivered(1n),
+      ).to.be.revertedWith("Only assigned courier can perform this action");
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Shipped,
+      );
+    });
+
+    it("Should prevent buyers from confirming receipt too early", async function () {
+      const { marketplace, buyer } = await createOrder();
+
+      await expect(
+        marketplace.connect(buyer).confirmReceipt(1n),
+      ).to.be.revertedWith("Invalid order status");
+    });
+  });
+  describe("Order cancellation", function () {
+    it("Should allow buyers to cancel unconfirmed orders", async function () {
+      const { marketplace, buyer, seller, totalPrice } = await createOrder();
+
+      await marketplace.connect(buyer).cancelOrder(1n);
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Cancelled,
+      );
+
+      expect((await marketplace.products(1n)).stock).to.equal(10n);
+
+      expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(
+        totalPrice,
+      );
+
+      expect(await marketplace.pendingWithdrawals(seller.address)).to.equal(0n);
+
+      await marketplace.connect(buyer).withdraw();
+
+      expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(0n);
+
+      expect(
+        await ethers.provider.getBalance(await marketplace.getAddress()),
+      ).to.equal(0n);
+    });
+
+    it("Should prevent cancellation of confirmed orders", async function () {
+      const { marketplace, buyer } = await createOrder();
+
+      await marketplace.confirmOrder(1n);
+
+      await expect(
+        marketplace.connect(buyer).cancelOrder(1n),
+      ).to.be.revertedWith("Invalid order status");
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Confirmed,
+      );
+
+      expect((await marketplace.products(1n)).stock).to.equal(8n);
+
+      expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(0n);
+    });
   });
 });
