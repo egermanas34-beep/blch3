@@ -64,5 +64,83 @@ describe("Marketplace", function () {
 
       expect(await marketplace.productCount()).to.equal(0n);
     });
+    it("Should reject an empty product name", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await expect(
+        marketplace.addProduct("", ethers.parseEther("0.05"), 10n),
+      ).to.be.revertedWith("Product name cannot be empty");
+    });
+
+    it("Should reject a product with zero price", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await expect(
+        marketplace.addProduct("Keyboard", 0n, 10n),
+      ).to.be.revertedWith("Product price must be greater than zero");
+    });
+
+    it("Should reject a product with zero stock", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await expect(
+        marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 0n),
+      ).to.be.revertedWith("Product stock must be greater than zero");
+    });
+    it("Should allow the seller to update a product price", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      const newPrice = ethers.parseEther("0.08");
+
+      await marketplace.updatePrice(1n, newPrice);
+
+      const product = await marketplace.products(1n);
+
+      expect(product.price).to.equal(newPrice);
+    });
+
+    it("Should reject a zero product price update", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      await expect(marketplace.updatePrice(1n, 0n)).to.be.revertedWith(
+        "New price must be greater than zero",
+      );
+
+      expect((await marketplace.products(1n)).price).to.equal(
+        ethers.parseEther("0.05"),
+      );
+    });
+    it("Should allow the seller to restock a product", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      await marketplace.restockProduct(1n, 5n);
+
+      const product = await marketplace.products(1n);
+
+      expect(product.stock).to.equal(15n);
+    });
+
+    it("Should allow the seller to deactivate a product", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      await marketplace.setProductActive(1n, false);
+
+      expect((await marketplace.products(1n)).active).to.equal(false);
+    });
+    it("Should reject updates to a nonexistent product", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await expect(
+        marketplace.updatePrice(1n, ethers.parseEther("0.08")),
+      ).to.be.revertedWith("Product does not exist");
+    });
   });
 });
