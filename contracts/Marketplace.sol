@@ -38,6 +38,7 @@ contract Marketplace {
     event ProductPriceUpdated(uint256 indexed productId, uint256 oldPrice, uint256 newPrice); // Event emitted when a product price is updated
     event ProductRestocked(uint256 indexed productId, uint256 addedStock, uint256 newStock); // Event emitted when a product is restocked
     event OrderPlaced(uint256 indexed orderId, uint256 indexed productId, address indexed buyer, uint256 quntity, uint256 totalPrice); // Event emitted when a new order is placed
+    event ProductStatusUpdated(uint256 indexed productId, bool active); // Event emitted when a product status is updated
     constructor() {
         seller = msg.sender;
     } // Constructor to set the seller as the contract deployer
@@ -49,6 +50,10 @@ contract Marketplace {
         require(productId > 0 && productId <= productCount, "Product does not exist");
         _;
     } // Modifier to check if a product exists
+    modifier OrderExists(uint256 orderId) {
+        require(orderId > 0 && orderId <= orderCount, "Order does not exist");
+        _;
+    } // Modifier to check if an order exists   
     function addProduct( string memory name, uint256 price, uint256 stock) external onlySeller{
         require(bytes(name).length > 0, "Product name cannot be empty");
         require(price > 0, "Product price must be greater than zero");
@@ -98,5 +103,9 @@ contract Marketplace {
             status: OrderStatus.Ordered
         });
         emit OrderPlaced(orderCount, productId, msg.sender, quantity, totalPrice);
-    }
+    } // Function to place a new order for a product
+    function setProductActive(uint256 productId, bool active) external onlySeller productExists(productId) {
+        products[productId].active = active;
+        emit ProductStatusUpdated(productId, active);
+    } // Function to set the active status of a product
 }
