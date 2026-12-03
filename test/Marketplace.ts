@@ -1,6 +1,16 @@
 import { expect } from "chai";
 import { network } from "hardhat";
 
+const OrderStatus = {
+  Ordered: 0n,
+  Confirmed: 1n,
+  Shipped: 2n,
+  Delivered: 3n,
+  Completed: 4n,
+  Cancelled: 5n,
+  Refunded: 6n,
+} as const;
+
 const { ethers } = await network.create();
 
 describe("Marketplace", function () {
@@ -158,6 +168,85 @@ describe("Marketplace", function () {
       await expect(
         marketplace.updatePrice(1n, ethers.parseEther("0.08")),
       ).to.be.revertedWith("Product does not exist");
+    });
+  });
+  describe("Order creation", function () {
+    it("Should allow a buyer to place an order", async function () {
+      const { marketplace, buyer, totalPrice } = await createOrder();
+
+      const order = await marketplace.orders(1n);
+      const product = await marketplace.products(1n);
+
+      expect(await marketplace.orderCount()).to.equal(1n);
+      expect(order.id).to.equal(1n);
+      expect(order.productId).to.equal(1n);
+      expect(order.buyer).to.equal(buyer.address);
+      expect(order.quantity).to.equal(2n);
+      expect(order.totalPrice).to.equal(totalPrice);
+      expect(order.status).to.equal(OrderStatus.Ordered);
+      expect(order.courier).to.equal(ethers.ZeroAddress);
+      expect(order.deadline).to.equal(0n);
+      expect(product.stock).to.equal(8n);
+
+      const balance = await ethers.provider.getBalance(
+        await marketplace.getAddress(),
+      );
+
+      expect(balance).to.equal(totalPrice);
+    });
+
+    it("Should reject an incorrect payment amount", async function () {
+      const { marketplace, buyer } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      await expect(
+        marketplace
+          .connect(buyer)
+          .placeOrder(1n, 2n, { value: ethers.parseEther("0.01") }),
+      ).to.be.revertedWith("Incorrect payment amount");
+
+      expect(await marketplace.orderCount()).to.equal(0n);
+      expect((await marketplace.products(1n)).stock).to.equal(10n);
+      expect(
+        await ethers.provider.getBalance(await marketplace.getAddress()),
+      ).to.equal(0n);
+    });
+
+    it("Should reject an order with insufficient stock", async function () {
+      const { marketplace, buyer } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      await expect(
+        marketplace
+          .connect(buyer)
+          .placeOrder(1n, 11n, { value: ethers.parseEther("0.55") }),
+      ).to.be.revertedWith("Insufficient stock for the product");
+    });
+
+    it("Should reject orders for inactive products", async function () {
+      const { marketplace, buyer } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      await marketplace.setProductActive(1n, false);
+
+      await expect(
+        marketplace
+          .connect(buyer)
+          .placeOrder(1n, 1n, { value: ethers.parseEther("0.05") }),
+      ).to.be.revertedWith("Product is not active");
+    });
+
+    it("Should prevent the seller from placing orders", async function () {
+      const { marketplace } = await deployMarketplace();
+
+      await marketplace.addProduct("Keyboard", ethers.parseEther("0.05"), 10n);
+
+      await expect(
+        marketplace.placeOrder(1n, 1n, { value: ethers.parseEther("0.05") }),
+      ).to.be.revertedWith("Seller cannot place an order");
     });
   });
 });
