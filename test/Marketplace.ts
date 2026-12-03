@@ -396,4 +396,62 @@ describe("Marketplace", function () {
       expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(0n);
     });
   });
+  describe("Delivery deadlines", function () {
+    it("Should reject refunds before the delivery deadline", async function () {
+      const { marketplace, buyer } = await createOrder();
+
+      await marketplace.confirmOrder(1n);
+
+      await expect(
+        marketplace.connect(buyer).refundExpiredOrder(1n),
+      ).to.be.revertedWith("Delivery deadline has not expired");
+    });
+
+    it("Should refund expired confirmed orders and restore stock", async function () {
+      const { marketplace, buyer, totalPrice } = await createOrder();
+
+      await marketplace.confirmOrder(1n);
+
+      await ethers.provider.send("evm_increaseTime", [7 * 24 * 60 * 60 + 1]);
+      await ethers.provider.send("evm_mine", []);
+
+      await marketplace.connect(buyer).refundExpiredOrder(1n);
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Refunded,
+      );
+
+      expect((await marketplace.products(1n)).stock).to.equal(10n);
+
+      expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(
+        totalPrice,
+      );
+    });
+
+    it("Should refund expired shipped orders without restoring stock", async function () {
+      const { marketplace, buyer, courier, totalPrice } = await createOrder();
+
+      await marketplace.confirmOrder(1n);
+      await marketplace.assignCourier(1n, courier.address);
+
+      await ethers.provider.send("evm_increaseTime", [7 * 24 * 60 * 60 + 1]);
+      await ethers.provider.send("evm_mine", []);
+
+      await expect(
+        marketplace.connect(courier).markDelivered(1n),
+      ).to.be.revertedWith("Delivery deadline exceeded");
+
+      await marketplace.connect(buyer).refundExpiredOrder(1n);
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Refunded,
+      );
+
+      expect((await marketplace.products(1n)).stock).to.equal(8n);
+
+      expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(
+        totalPrice,
+      );
+    });
+  });
 });
