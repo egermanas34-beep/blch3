@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 contract Marketplace {
-    address public seller;
+    address public seller; // The address of the seller (contract owner)
     enum OrderStatus {
         Ordered,
         Confirmed,
@@ -11,14 +11,14 @@ contract Marketplace {
         Completed,
         Cancelled,
         Refunded
-    }
+    } 
     struct Product {
         uint256 id;
         string name;
         uint256 price;
         uint256 stock;
         bool active;
-    }
+    } //product struct to hold product details
     struct Order {
         uint256 id;
         uint256 productId;
@@ -28,25 +28,27 @@ contract Marketplace {
         uint256 totalPrice;
         uint256 deadline;
         OrderStatus status;
-    }
-    mapping(uint256 => Product) public products;
-    mapping(uint256 => Order) public orders;
-    uint256 public productCount;
-    uint256 public orderCount;
-    event ProductAdded(uint256 indexed productId, string name, uint256 price, uint256 stock);
-    event ProductPriceUpdated(uint256 indexed productId, uint256 oldPrice, uint256 newPrice);
-    event ProductRestocked(uint256 indexed productId, uint256 addedStock, uint256 newStock);
+    } //order struct to hold order details
+    mapping(uint256 => Product) public products; // mapping to hold products with productId as key
+    mapping(uint256 => Order) public orders; // mapping to hold orders with orderId as key
+    uint256 public productCount; // mapping to hold the total number of products
+    uint256 public orderCount; // mapping to hold the total number of orders
+    uint256 public constant DELIVERY_PERION = 7 days; // constant to define the delivery period for an order
+    event ProductAdded(uint256 indexed productId, string name, uint256 price, uint256 stock); // Event emitted when a new product is added
+    event ProductPriceUpdated(uint256 indexed productId, uint256 oldPrice, uint256 newPrice); // Event emitted when a product price is updated
+    event ProductRestocked(uint256 indexed productId, uint256 addedStock, uint256 newStock); // Event emitted when a product is restocked
+    event OrderPlaced(uint256 indexed orderId, uint256 indexed productId, address indexed buyer, uint256 quntity, uint256 totalPrice); // Event emitted when a new order is placed
     constructor() {
         seller = msg.sender;
-    }
+    } // Constructor to set the seller as the contract deployer
     modifier onlySeller() {
         require(msg.sender == seller, "Only seller can perform this action");
         _;
-    }
+    } // Modifier to restrict access to only the seller
     modifier productExists(uint256 productId) {
         require(productId > 0 && productId <= productCount, "Product does not exist");
         _;
-    }
+    } // Modifier to check if a product exists
     function addProduct( string memory name, uint256 price, uint256 stock) external onlySeller{
         require(bytes(name).length > 0, "Product name cannot be empty");
         require(price > 0, "Product price must be greater than zero");
@@ -60,18 +62,41 @@ contract Marketplace {
             active: true
         });
         emit ProductAdded(productCount, name, price, stock);
-    }
+    } // Function to add a new product to the marketplace
     function updatePrice(uint256 productId, uint256 newPrice) external onlySeller productExists(productId)
     {
         require(newPrice > 0, "New price must be greater than zero");
         uint256 oldPrice = products[productId].price;
         products[productId].price = newPrice;
         emit ProductPriceUpdated(productId, oldPrice, newPrice);
-    }
+    } // Function to update the price of an existing product
     function restockProduct(uint256 productId, uint256 amount) external onlySeller productExists(productId)
     {
         require(amount > 0, "Amount must be greater than zero");
         products[productId].stock += amount;
         emit ProductRestocked(productId, amount, products[productId].stock);
+    } // Function to restock an existing product
+    function placeOrder(uint256 productId, uint256 quantity) external payable productExists(productId)
+    { 
+        require(msg.sender != seller, "Seller cannot place an order");
+        require(quantity > 0, "Quantity must be greater than zero");
+        Product storage product = products[productId];
+        require(product.active, "Product is not active");
+        require(product.stock >= quantity, "Insufficient stock for the product");
+        uint256 totalPrice = product.price * quantity;
+        require(msg.value == totalPrice, "Incorrect payment amount");   
+        product.stock -= quantity;
+        orderCount++;
+        orders[orderCount] = Order({
+            id: orderCount,
+            productId: productId,
+            buyer: msg.sender,
+            courier: address(0),
+            quantity: quantity,
+            totalPrice: totalPrice,
+            deadline: 0,
+            status: OrderStatus.Ordered
+        });
+        emit OrderPlaced(orderCount, productId, msg.sender, quantity, totalPrice);
     }
 }
