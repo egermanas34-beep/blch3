@@ -29,12 +29,19 @@ contract Marketplace {
         uint256 deadline;
         OrderStatus status;
     } //order struct to hold order details
+    
+    
+    /// Mappings
     mapping(uint256 => Product) public products; // mapping to hold products with productId as key
     mapping(uint256 => Order) public orders; // mapping to hold orders with orderId as key
     mapping(address => uint256) public pendingWithdrawals; // mapping to hold pending withdrawals for buyers and couriers
+    
+    /// Variables
     uint256 public productCount; // mapping to hold the total number of products
     uint256 public orderCount; // mapping to hold the total number of orders
     uint256 public constant DELIVERY_PERIOD = 7 days; // constant to define the delivery period for an order
+   
+   /// Events
     event ProductAdded(uint256 indexed productId, string name, uint256 price, uint256 stock); // Event emitted when a new product is added
     event ProductPriceUpdated(uint256 indexed productId, uint256 oldPrice, uint256 newPrice); // Event emitted when a product price is updated
     event ProductRestocked(uint256 indexed productId, uint256 addedStock, uint256 newStock); // Event emitted when a product is restocked
@@ -44,9 +51,16 @@ contract Marketplace {
     event CourierAssigned(uint256 indexed orderId, address indexed courier); // Event emitted when a courier is assigned to an order by the seller
     event OrderDelivered(uint256 indexed orderId, address indexed courier); // Event emitted when an order is delivered by the courier
     event ReceiptConfirmed(uint256 indexed orderId, address indexed buyer, uint256 totalPrice); // Event emitted when a receipt is confirmed for an order 
+    event OrderCancelled(uint256 indexed orderId, address indexed buyer,uint256 refundAmount );// Event emitted when an order is cancelled by the buyer
+    event OrderRefunded(uint256 indexed orderId,address indexed buyer,uint256 refundAmount); // Event emitted when an order is refunded to buyer when the seller fails to confirm the order within the deadline
+    event FundsWithdrawn(address indexed recipient, uint256 amount );// Event emitted when funds are withdrawn by the seller, buyer or courier
+    
+    /// Constructor
     constructor() {
         seller = msg.sender;
     } // Constructor to set the seller as the contract deployer
+   
+    /// Modifiers
     modifier onlySeller() {
         require(msg.sender == seller, "Only seller can perform this action");
         _;
@@ -171,4 +185,45 @@ contract Marketplace {
 
         emit ReceiptConfirmed(orderId, msg.sender, order.totalPrice);
     } // Function to confirm receipt of an order by the buyer
+    function cancelOrder(uint256 orderId)external OrderExists(orderId) onlyBuyer(orderId) inStatus(orderId, OrderStatus.Ordered)
+    {
+        Order storage order = orders[orderId];
+
+        order.status = OrderStatus.Cancelled;
+        products[order.productId].stock += order.quantity;
+        pendingWithdrawals[order.buyer] += order.totalPrice;
+
+        emit OrderCancelled(orderId, msg.sender, order.totalPrice);
+    } // Function to cancel an order by the buyer
+    function refundExpiredOrder(uint256 orderId)external OrderExists(orderId) onlyBuyer(orderId)
+    {
+        Order storage order = orders[orderId];
+
+        require(order.status == OrderStatus.Confirmed ||order.status == OrderStatus.Shipped, "Order cannot be refunded");
+        require(block.timestamp > order.deadline,"Delivery deadline has not expired");
+
+        if (order.status == OrderStatus.Confirmed) 
+        {
+            products[order.productId].stock += order.quantity;
+        }
+
+        order.status = OrderStatus.Refunded;
+        pendingWithdrawals[order.buyer] += order.totalPrice;
+
+        emit OrderRefunded(orderId, msg.sender, order.totalPrice);
+    } // Function to refund an order if the seller fails to confirm or ship the order within the deadline
+    function withdraw() external 
+    {
+        uint256 amount = pendingWithdrawals[msg.sender];
+
+        require(amount > 0, "No funds available to withdraw");
+
+        pendingWithdrawals[msg.sender] = 0;
+
+        (bool success, ) = payable(msg.sender).call{value: amount}("");
+
+        require(success, "Withdrawal failed");
+
+        emit FundsWithdrawn(msg.sender, amount);
+    } // Function to withdraw pending funds for the seller, buyer or courier
 }
