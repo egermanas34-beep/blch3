@@ -53,5 +53,16 @@ describe("Marketplace", function () {
       expect(product.stock).to.equal(10n);
       expect(product.active).to.equal(true);
     });
+    it("Should prevent buyers from adding products", async function () {
+      const { marketplace, buyer } = await deployMarketplace();
+
+      const price = ethers.parseEther("0.05");
+
+      await expect(
+        marketplace.connect(buyer).addProduct("Keyboard", price, 10n),
+      ).to.be.revertedWith("Only seller can perform this action");
+
+      expect(await marketplace.productCount()).to.equal(0n);
+    });
   });
 });
