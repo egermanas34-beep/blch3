@@ -454,4 +454,54 @@ describe("Marketplace", function () {
       );
     });
   });
+  describe("Withdrawals", function () {
+    it("Should prevent unauthorized withdrawals", async function () {
+      const { marketplace, buyer, seller, outsider, totalPrice } =
+        await createOrder();
+
+      await marketplace.connect(buyer).cancelOrder(1n);
+
+      await expect(marketplace.connect(outsider).withdraw()).to.be.revertedWith(
+        "No funds available to withdraw",
+      );
+
+      await expect(marketplace.connect(seller).withdraw()).to.be.revertedWith(
+        "No funds available to withdraw",
+      );
+
+      expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(
+        totalPrice,
+      );
+    });
+
+    it("Should prevent duplicate payments and withdrawals", async function () {
+      const { marketplace, seller, buyer, courier, totalPrice } =
+        await createOrder();
+
+      await marketplace.confirmOrder(1n);
+      await marketplace.assignCourier(1n, courier.address);
+      await marketplace.connect(courier).markDelivered(1n);
+      await marketplace.connect(buyer).confirmReceipt(1n);
+
+      await expect(
+        marketplace.connect(buyer).confirmReceipt(1n),
+      ).to.be.revertedWith("Invalid order status");
+
+      expect(await marketplace.pendingWithdrawals(seller.address)).to.equal(
+        totalPrice,
+      );
+
+      await marketplace.withdraw();
+
+      await expect(marketplace.withdraw()).to.be.revertedWith(
+        "No funds available to withdraw",
+      );
+
+      expect(await marketplace.pendingWithdrawals(seller.address)).to.equal(0n);
+
+      expect(
+        await ethers.provider.getBalance(await marketplace.getAddress()),
+      ).to.equal(0n);
+    });
+  });
 });
