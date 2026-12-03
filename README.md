@@ -75,13 +75,14 @@ Completed, Cancelled ir Refunded yra galutinės užsakymo būsenos, o lėšų at
 ## Bazinio verslo modelio išplėtimas
 
 Užduotyje pateiktas bazinis prekybos modelis buvo išplėstas šiais funkcionalumais:
-Kelių prekių valdymas - pardavėjas gali paskelbti daugiau nei vieną prekę.
-Kelių užsakymų valdymas - sistema gali vienu metu apdoroti skirtingų pirkėjų užsakymus.
-Prekių likučių apskaita - pateikus užsakymą likutis yra sumažinamas, o atšaukus užsakymą grąžinamas.
-Prekių kainų valdymas - pardavėjas gali keisti kainas, nepaveikdamas anksčiau sukurtų užsakymų.
-Prekių aktyvumo valdymas - pardavėjas gali laikinai sustabdyti prekės pardavimą.
-Pristatymo terminai - pristatymui taikomas 7 dienų pristatymo terminas nuo jo patvirtinimo momento.
-Papildomos lėšų grąžinimo taisyklės - pirkėjas gali susigražinti lėšas, jei pristatymas nebuvo patvirtintas per nustatytą terminą.
+
+- Kelių prekių valdymas - pardavėjas gali paskelbti daugiau nei vieną prekę.
+- Kelių užsakymų valdymas - sistema gali vienu metu apdoroti skirtingų pirkėjų užsakymus.
+- Prekių likučių apskaita - pateikus užsakymą likutis yra sumažinamas, o atšaukus užsakymą grąžinamas.
+- Prekių kainų valdymas - pardavėjas gali keisti kainas, nepaveikdamas anksčiau sukurtų užsakymų.
+- Prekių aktyvumo valdymas - pardavėjas gali laikinai sustabdyti prekės pardavimą.
+- Pristatymo terminai - pristatymui taikomas 7 dienų pristatymo terminas nuo jo patvirtinimo momento.
+- Papildomos lėšų grąžinimo taisyklės - pirkėjas gali susigražinti lėšas, jei pristatymas nebuvo patvirtintas per nustatytą terminą.
 
 Papildomas funkcionalumas buvo realizuotas išmaniojoje sutartyje ir patikrintas automatiniais testais.
 
@@ -117,3 +118,131 @@ Išmaniojoje sutartyje realizuoti šie saugumo mechanizmai:
 
 Sutartis skirta mokomajam projektui ir nėra audituota
 naudojimui su realiomis finansinėmis lėšomis.
+
+## Sekų diagramos
+
+### Pagrindinis scenarijus
+
+![Pagrindinis scenarijus](docs/pagrindinis_scenarijus.png)
+Diagramoje pavaizduota pagrindinė prekybos proceso eiga,
+kurioje dalyvauja pardavėjas, pirkėjas, kurjeris ir
+išmanioji sutartis. Pirkėjo sumokėtos lėšos saugomos
+sutartyje tol, kol pirkėjas patvirtina prekės gavimą.
+Tuomet pardavėjas gali atsiimti jam priklausančias lėšas.
+
+### Alternatyvūs scenarijus
+
+![Alternatyvus scenarijus](docs/alternatyvus_scenarijus.png)
+Diagramoje pateikiamas alternatyvus scenarijus:
+dar nepatvirtinto užsakymo atšaukimas ir lėšų grąžinimas. Šiuo atveju pirkėjui
+priskiriamos lėšos, kurias jis gali atsiimti iškvietęs
+withdraw funkciją.
+
+## Projekto paleidimo instrukcija
+
+### Reikalingos technologijos
+
+- Node.js 24.23.0
+- npm 11.21.3
+- Hardhat 3.24.0
+- Solidity (^0.8.30)
+- ethers.js
+- TypeScript
+- Mocha
+- Chai
+
+### Priklausomybių diegimas
+
+```bash
+npm ci
+```
+
+### Išmaniosios sutarties kompiliavimas
+
+```bash
+npx hardhat build
+```
+
+### Automatinių testų vykdymas
+
+```bash
+npx hardhat test
+```
+
+### Vietinio Ethereum tinklo paleidimas
+
+Pirmajame terminale:
+
+```bash
+npx hardhat node
+```
+
+Vietinio tinklo parametrai:
+
+| Parametras | Reikšmė               |
+| ---------- | --------------------- |
+| RPC URL    | http://127.0.0.1:8545 |
+| Chain ID   | 31337                 |
+| Valiuta    | ETH                   |
+
+### Išmaniosios sutarties diegimas
+
+Antrajame terminale:
+
+```bash
+npx hardhat run scripts/deploy.ts --network localhost
+```
+
+Diegimo scenarijus įdiegia Marketplace išmaniąją sutartį,
+pateikia sutarties ir dalyvių adresus bei sukuria tris
+pradines prekes.
+
+| Prekė    | Kaina (ETH) | Likutis |
+| -------- | ----------: | ------: |
+| Keyboard |        0.05 |      10 |
+| Mouse    |        0.03 |      20 |
+| Monitor  |         0.2 |       5 |
+
+Pirmoji testinė paskyra naudojama kaip pardavėjo,
+antroji – pirkėjo, trečioji – kurjerio paskyra.
+
+Norint pradėti demonstraciją nuo pradinės būsenos,
+reikia sustabdyti vietinį tinklą, paleisti jį iš naujo
+ir pakartotinai įdiegti sutartį.
+
+## Automatinių testų rezultatai
+
+Išmaniosios sutarties funkcionalumui patikrinti buvo
+realizuotas 31 automatinis testas, naudojant TypeScript,
+Mocha, Chai ir ethers.js.
+
+| Testų grupė        | Testų skaičius | Sėkmingi testai |
+| ------------------ | -------------: | --------------: |
+| Deployment         |              3 |               3 |
+| Product management |             10 |              10 |
+| Order creation     |              5 |               5 |
+| Order lifecycle    |              5 |               5 |
+| Order cancellation |              2 |               2 |
+| Delivery deadlines |              3 |               3 |
+| Withdrawals        |              2 |               2 |
+| Multiple orders    |              1 |               1 |
+| **Iš viso**        |         **31** |          **31** |
+
+![Automatiniai testai](docs/testai.png)
+Visi automatiniai testai įvykdyti sėkmingai.
+Testavimo metu patikrintas pagrindinis prekybos scenarijus,
+dalyvių teisės, netinkami duomenys, užsakymų būsenos,
+mokėjimų apskaita, pristatymo terminai ir papildomas
+kelių prekių bei užsakymų valdymo funkcionalumas.
+
+## Dirbtinio intelekto naudojimas
+
+Kuriant v0.1 versiją buvo naudojamas OpenAI ChatGPT
+(GPT-6.2) įrankis, kuris padėjo:
+
+- Analizuoti užduoties reikalavimus.
+- Projektuoti verslo modelį ir duomenų struktūras.
+- Parinkti programavimo įrankius.
+- Kurti ir aiškinti Solidity sutarties funkcijas.
+- Kurti automatinius testus.
+- Parengti dokumentaciją ir sekų diagramas.
