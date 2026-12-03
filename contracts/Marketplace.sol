@@ -31,6 +31,7 @@ contract Marketplace {
     } //order struct to hold order details
     mapping(uint256 => Product) public products; // mapping to hold products with productId as key
     mapping(uint256 => Order) public orders; // mapping to hold orders with orderId as key
+    mapping(address => uint256) public pendingWithdrawals; // mapping to hold pending withdrawals for buyers and couriers
     uint256 public productCount; // mapping to hold the total number of products
     uint256 public orderCount; // mapping to hold the total number of orders
     uint256 public constant DELIVERY_PERIOD = 7 days; // constant to define the delivery period for an order
@@ -136,5 +137,38 @@ contract Marketplace {
         order.status = OrderStatus.Confirmed;
         order.deadline = block.timestamp + DELIVERY_PERIOD;
         emit OrderConfirmed(orderId, order.deadline);
-    }
+    } // Function to confirm an order by the seller
+    function assignCourier(uint256 orderId,address courier)external onlySeller OrderExists(orderId) inStatus(orderId, OrderStatus.Confirmed)
+    {
+        Order storage order = orders[orderId];
+
+        require(courier != address(0), "Invalid courier address");
+        require(courier != seller, "Seller cannot be courier");
+        require(courier != order.buyer, "Buyer cannot be courier");
+        require(block.timestamp <= order.deadline, "Deadline exceeded");
+
+        order.courier = courier;
+        order.status = OrderStatus.Shipped;
+
+        emit CourierAssigned(orderId, courier);
+    } // Function to assign a courier to an order by the seller
+    function markDelivered(uint256 orderId)external OrderExists(orderId) onlyCourier(orderId) inStatus(orderId, OrderStatus.Shipped)
+    {
+     Order storage order = orders[orderId];
+
+        require(block.timestamp <= order.deadline,"Delivery deadline exceeded");
+
+     order.status = OrderStatus.Delivered;
+
+     emit OrderDelivered(orderId, msg.sender);
+    } // Function to mark an order as delivered by the assigned courier
+    function confirmReceipt(uint256 orderId)external OrderExists(orderId) onlyBuyer(orderId) inStatus(orderId, OrderStatus.Delivered)
+    {
+        Order storage order = orders[orderId];
+
+        order.status = OrderStatus.Completed;
+        pendingWithdrawals[seller] += order.totalPrice;
+
+        emit ReceiptConfirmed(orderId, msg.sender, order.totalPrice);
+    } // Function to confirm receipt of an order by the buyer
 }
