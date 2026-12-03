@@ -504,4 +504,77 @@ describe("Marketplace", function () {
       ).to.equal(0n);
     });
   });
+  describe("Multiple orders", function () {
+    it("Should manage multiple independent orders", async function () {
+      const { marketplace, seller, buyer, courier, outsider } =
+        await deployMarketplace();
+
+      const keyboardPrice = ethers.parseEther("0.05");
+      const mousePrice = ethers.parseEther("0.03");
+
+      await marketplace.addProduct("Keyboard", keyboardPrice, 10n);
+      await marketplace.addProduct("Mouse", mousePrice, 20n);
+
+      await marketplace
+        .connect(buyer)
+        .placeOrder(1n, 2n, { value: keyboardPrice * 2n });
+
+      await marketplace
+        .connect(outsider)
+        .placeOrder(2n, 3n, { value: mousePrice * 3n });
+
+      expect(await marketplace.productCount()).to.equal(2n);
+      expect(await marketplace.orderCount()).to.equal(2n);
+
+      expect((await marketplace.products(1n)).stock).to.equal(8n);
+      expect((await marketplace.products(2n)).stock).to.equal(17n);
+
+      await marketplace.updatePrice(1n, ethers.parseEther("0.08"));
+
+      expect((await marketplace.orders(1n)).totalPrice).to.equal(
+        keyboardPrice * 2n,
+      );
+
+      await marketplace.connect(buyer).cancelOrder(1n);
+
+      expect((await marketplace.products(1n)).stock).to.equal(10n);
+
+      expect((await marketplace.orders(2n)).status).to.equal(
+        OrderStatus.Ordered,
+      );
+
+      await marketplace.confirmOrder(2n);
+      await marketplace.assignCourier(2n, courier.address);
+      await marketplace.connect(courier).markDelivered(2n);
+      await marketplace.connect(outsider).confirmReceipt(2n);
+
+      expect(await marketplace.pendingWithdrawals(buyer.address)).to.equal(
+        keyboardPrice * 2n,
+      );
+
+      expect(await marketplace.pendingWithdrawals(seller.address)).to.equal(
+        mousePrice * 3n,
+      );
+
+      await marketplace.withdraw();
+
+      expect(
+        await ethers.provider.getBalance(await marketplace.getAddress()),
+      ).to.equal(keyboardPrice * 2n);
+
+      await marketplace.connect(buyer).withdraw();
+
+      expect(
+        await ethers.provider.getBalance(await marketplace.getAddress()),
+      ).to.equal(0n);
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Cancelled,
+      );
+
+      expect((await marketplace.orders(2n)).status).to.equal(
+        OrderStatus.Completed,
+      );
+    });
+  });
 });
