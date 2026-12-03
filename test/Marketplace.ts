@@ -249,4 +249,50 @@ describe("Marketplace", function () {
       ).to.be.revertedWith("Seller cannot place an order");
     });
   });
+  describe("Order lifecycle", function () {
+    it("Should complete the full order lifecycle", async function () {
+      const { marketplace, seller, buyer, courier, totalPrice } =
+        await createOrder();
+
+      await marketplace.confirmOrder(1n);
+
+      let order = await marketplace.orders(1n);
+
+      expect(order.status).to.equal(OrderStatus.Confirmed);
+      expect(order.deadline).to.be.greaterThan(0n);
+
+      await marketplace.assignCourier(1n, courier.address);
+
+      order = await marketplace.orders(1n);
+
+      expect(order.status).to.equal(OrderStatus.Shipped);
+      expect(order.courier).to.equal(courier.address);
+
+      await marketplace.connect(courier).markDelivered(1n);
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Delivered,
+      );
+
+      expect(await marketplace.pendingWithdrawals(seller.address)).to.equal(0n);
+
+      await marketplace.connect(buyer).confirmReceipt(1n);
+
+      expect((await marketplace.orders(1n)).status).to.equal(
+        OrderStatus.Completed,
+      );
+
+      expect(await marketplace.pendingWithdrawals(seller.address)).to.equal(
+        totalPrice,
+      );
+
+      await marketplace.withdraw();
+
+      expect(await marketplace.pendingWithdrawals(seller.address)).to.equal(0n);
+
+      expect(
+        await ethers.provider.getBalance(await marketplace.getAddress()),
+      ).to.equal(0n);
+    });
+  });
 });
