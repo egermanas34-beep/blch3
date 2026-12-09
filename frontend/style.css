@@ -243,3 +243,18 @@ input:focus {
 #withdrawFunds:hover {
   background-color: #166534;
 }
+.courier-form {
+  width: 100%;
+}
+
+.courier-form input {
+  margin-top: 6px;
+}
+
+.courier-form button {
+  width: 100%;
+}
+
+.order-controls button {
+  flex-grow: 1;
+}

@@ -671,8 +671,16 @@ async function loadOrders() {
 
     card.append(title, details);
 
+    if (isSeller) {
+      card.appendChild(createSellerOrderControls(order, currentTime));
+    }
+
     if (isBuyer) {
       card.appendChild(createBuyerOrderControls(order, currentTime));
+    }
+
+    if (isCourier) {
+      card.appendChild(createCourierOrderControls(order, currentTime));
     }
 
     fragment.appendChild(card);
@@ -687,6 +695,83 @@ async function loadOrders() {
   }
 
   ordersElement.replaceChildren(fragment);
+}
+async function confirmOrder(orderId) {
+  return runTransaction((contract) => {
+    return contract.confirmOrder(orderId);
+  });
+}
+
+async function assignCourier(orderId, courierAddress) {
+  return runTransaction((contract) => {
+    const address = courierAddress.trim();
+
+    if (!ethers.isAddress(address)) {
+      throw new Error("Invalid Ethereum address.");
+    }
+
+    if (address === ethers.ZeroAddress) {
+      throw new Error("Courier address cannot be zero.");
+    }
+
+    return contract.assignCourier(orderId, address);
+  });
+}
+
+async function markDelivered(orderId) {
+  return runTransaction((contract) => {
+    return contract.markDelivered(orderId);
+  });
+}
+function createSellerOrderControls(order, currentTime) {
+  const controls = document.createElement("div");
+  controls.className = "order-controls";
+
+  if (order.status === OrderStatus.Ordered) {
+    controls.appendChild(
+      createActionButton("Confirm Order", () => confirmOrder(order.id)),
+    );
+  }
+
+  if (order.status === OrderStatus.Confirmed && currentTime <= order.deadline) {
+    const form = document.createElement("form");
+    form.className = "courier-form";
+
+    form.innerHTML = `
+            <label>
+                Courier address
+                <input type="text" name="courierAddress"
+                       placeholder="0x..."
+                       required>
+            </label>
+
+            <button type="submit">Assign Courier</button>
+        `;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const address = form.elements.namedItem("courierAddress").value;
+
+      await assignCourier(order.id, address);
+    });
+
+    controls.appendChild(form);
+  }
+
+  return controls;
+}
+function createCourierOrderControls(order, currentTime) {
+  const controls = document.createElement("div");
+  controls.className = "order-controls";
+
+  if (order.status === OrderStatus.Shipped && currentTime <= order.deadline) {
+    controls.appendChild(
+      createActionButton("Mark as Delivered", () => markDelivered(order.id)),
+    );
+  }
+
+  return controls;
 }
 connectButton.addEventListener("click", connectWallet);
 switchAccountButton.addEventListener("click", switchAccount);
