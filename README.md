@@ -561,3 +561,452 @@ Kuriant v0.1 versiją buvo naudojamas OpenAI ChatGPT
 - Patobulinti grafinės sąsajos dizainą.
 - Parengti rankinio testavimo scenarijus.
 - Papildyti projekto dokumentaciją.
+
+## v0.3
+
+Užbaigus ir Git žyma užfiksavus v0.2 versiją, atlikta
+decentralizuotos aplikacijos kodo peržiūra naudojant
+OpenAI ChatGPT (GPT-6.2) dirbtinio intelekto įrankį.
+
+Peržiūrai pateikti šie projekto failai:
+
+- `Marketplace.sol` – išmaniosios sutarties kodas.
+- `Marketplace.ts` – automatiniai išmaniosios sutarties testai.
+- `app.js` – decentralizuotos aplikacijos funkcionalumas.
+
+Kodo peržiūros tikslas – nustatyti galimus sistemos patikimumo, saugumo, naudojimo patogumo ir skaidrumo
+trūkumus bei pasiūlyti jų sprendimo būdus.
+
+### DI pateikti pasiūlymai
+
+| Nr. | Tobulinimo kryptis                            | Nustatyta problema                                                                               | Sprendimas |
+| --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------- |
+| 1   | Kainos pasikeitimo apsauga                    | Pirkimo metu nuskaitoma naujausia prekės kaina, tačiau ji nepalyginama su pirkėjui rodoma kaina. | Realizuoti |
+| 2   | Asinchroninio duomenų atnaujinimo patikimumas | Vienu metu vykdomos užklausos gali perrašyti naujesnius paskyros duomenis.                       | Realizuoti |
+| 3   | Transakcijų ir gas sąnaudų atvaizdavimas      | Vartotojui nepateikiama išsami įvykdytos transakcijos informacija.                               | Realizuoti |
+| 4   | Užrakintų lėšų problemos sprendimas           | Pirkėjui nepatvirtinus pristatytos prekės gavimo, lėšos lieka sutartyje.                         | Atidėti    |
+| 5   | Duomenų nuskaitymo optimizavimas              | Prekių ir užsakymų duomenys nuskaitomi nuosekliai.                                               | Atidėti    |
+
+### Pasiūlymų pasirinkimo pagrindimas
+
+Realizavimui pasirinkti pirmieji trys pasiūlymai,
+nes jie pagerina sistemos patikimumą, pirkėjo apsaugą
+ir transakcijų skaidrumą, nekeičiant pagrindinės
+išmaniosios sutarties verslo logikos.
+
+Užrakintų lėšų problemos sprendimas atidėtas, nes
+reikalautų papildomų verslo taisyklių, ginčų sprendimo
+mechanizmo ir išsamesnio saugumo vertinimo.
+
+Duomenų nuskaitymo optimizavimas atidėtas, nes esant
+nedideliam prekių ir užsakymų kiekiui dabartinis
+sistemos veikimo greitis yra pakankamas.
+
+Visi pasirinkti patobulinimai realizuoti JavaScript
+kalba, nekeičiant `Marketplace.sol` išmaniosios
+sutarties funkcionalumo.
+
+## V0.3 versijoje realizuoti patobulinimai
+
+### 1. Apsauga nuo netikėto prekės kainos pasikeitimo
+
+V0.2 versijoje, pirkėjui inicijavus prekės pirkimą,
+iš išmaniosios sutarties buvo nuskaitoma aktuali
+prekės kaina ir pagal ją apskaičiuojama mokėjimo suma.
+
+Tačiau pardavėjui pakeitus prekės kainą po katalogo
+užkrovimo, pirkėjui MetaMask piniginėje galėjo būti
+pateikiama kitokia mokėjimo suma, nei buvo rodoma
+grafinėje sąsajoje.
+
+V0.3 versijoje `placeOrder()` JavaScript funkcija
+papildyta `expectedPrice` parametru, kuriame saugoma
+prekės kortelėje pirkėjui parodyta kaina.
+
+Prieš inicijuojant transakciją ši kaina palyginama
+su aktualia išmaniojoje sutartyje esančia kaina.
+
+Jeigu kainos nesutampa:
+
+- Pirkimo transakcija neinicijuojama.
+- Pirkėjui pateikiamas informacinis pranešimas.
+- Automatiškai atnaujinamas prekių katalogas.
+- Pirkėjas gali iš naujo įvertinti mokėjimo sumą
+  ir pakartotinai inicijuoti pirkimą.
+
+Papildomą mokėjimo apsaugą užtikrina pati išmanioji
+sutartis, tikrinanti, ar pervedama suma tiksliai
+atitinka užsakymo vertę.
+
+Šis patobulinimas padidina pirkėjo apsaugą nuo
+netikėto mokėjimo sumos pasikeitimo.
+
+### 2. Asinchroninio duomenų atnaujinimo patikimumas
+
+V0.2 versijoje, greitai keičiant MetaMask paskyras
+arba Ethereum tinklą, galėjo būti vienu metu vykdomos
+kelios asinchroninės duomenų nuskaitymo užklausos.
+
+Dėl to anksčiau pradėtos užklausos rezultatai galėjo
+perrašyti naujesnės užklausos rezultatus.
+
+V0.3 versijoje įvestas `walletRefreshId` kintamasis,
+kuris kiekvienam duomenų atnaujinimui priskiria
+unikalų identifikatorių.
+
+Prieš atnaujinant grafinės sąsajos duomenis tikrinama,
+ar vykdomas atnaujinimas vis dar yra aktualus.
+Pasenusios užklausos rezultatai ignoruojami.
+
+Taip pat įvestas `walletLoading` kintamasis, kuris
+neleidžia inicijuoti transakcijų, kol vykdomas
+paskyros informacijos atnaujinimas.
+
+Patobulintos šios funkcijos:
+
+- `updateWalletInfo()`
+- `initializeContract()`
+- `loadAccountDetails()`
+- `loadProducts()`
+- `loadOrders()`
+- `runTransaction()`
+
+Šiais pakeitimais siekiama užtikrinti stabilesnį
+grafinės sąsajos veikimą keičiant vartotojo paskyrą
+arba Ethereum tinklą.
+
+### 3. Transakcijų ir gas sąnaudų atvaizdavimas
+
+V0.2 versijoje, sėkmingai įvykdžius transakciją,
+vartotojui buvo pateikiamas tik bendras transakcijos
+įvykdymo pranešimas.
+
+V0.3 versijoje `runTransaction()` funkcija papildyta
+transakcijos kvito (Transaction Receipt) duomenų
+nuskaitymu.
+
+Po kiekvienos sėkmingos transakcijos pateikiama:
+
+- Transakcijos identifikatorius (Transaction hash).
+- Transakcijos siuntėjo Ethereum adresas.
+- Bloko numeris.
+- Faktiškai sunaudotas gas kiekis (Gas used).
+- Efektyvi gas vieneto kaina (Effective gas price).
+- Faktinis transakcijos mokestis (Transaction fee).
+- Transakcijos metu perduota ETH suma (Transaction value).
+
+Transakcijos mokestis apskaičiuojamas sunaudotą gas
+kiekį padauginus iš efektyvios gas vieneto kainos.
+Šis patobulinimas padidina sistemos skaidrumą ir
+leidžia analizuoti skirtingų išmaniosios sutarties
+funkcijų vykdymo sąnaudas.
+
+## V0.2 ir v0.3 versijų palyginimas
+
+| Vertinamas kriterijus                         | v0.2          | v0.3        |
+| --------------------------------------------- | ------------- | ----------- |
+| Pagrindinis prekybos funkcionalumas           | Realizuotas   | Išsaugotas  |
+| MetaMask integracija                          | Realizuota    | Realizuota  |
+| Kainos pasikeitimo aptikimas                  | Nerealizuotas | Realizuotas |
+| Katalogo atnaujinimas aptikus kainos pokytį   | Nerealizuotas | Realizuotas |
+| Asinchroninių užklausų identifikavimas        | Nerealizuotas | Realizuotas |
+| Transakcijų blokavimas duomenų užkrovimo metu | Nerealizuotas | Realizuotas |
+| Transakcijos identifikatoriaus atvaizdavimas  | Nerealizuotas | Realizuotas |
+| Gas sąnaudų atvaizdavimas                     | Nerealizuotas | Realizuotas |
+| Faktinio transakcijos mokesčio apskaičiavimas | Nerealizuotas | Realizuotas |
+| Išmaniosios sutarties verslo logika           | Pradinė       | Nepakeista  |
+
+V0.3 versijos patobulinimai orientuoti į sistemos
+patikimumą, vartotojo apsaugą ir transakcijų skaidrumą.
+Nauji pakeitimai nekeičia pagrindinio prekybos proceso
+ar išmaniojoje sutartyje realizuotų dalyvių teisių.
+
+### Kainos pasikeitimo apsaugos eksperimentas
+
+Eksperimento tikslas – įvertinti decentralizuotos
+aplikacijos elgseną, kai prekės kaina išmaniojoje
+sutartyje pasikeičia po prekių katalogo užkrovimo.
+
+Abiejose versijose naudojamos vienodos pradinės
+eksperimento sąlygos:
+
+- Vietinis Hardhat tinklas.
+- Marketplace išmanioji sutartis.
+- Ta pati pardavėjo ir pirkėjo paskyra.
+- Prekė – Keyboard.
+- Pradinė prekės kaina – 0.05 ETH.
+- Nauja prekės kaina – 0.08 ETH.
+- Perkamas kiekis – 1 vienetas.
+
+Eksperimento eiga:
+
+1. Paleidžiamas vietinis Hardhat tinklas ir įdiegiama
+   išmanioji sutartis.
+2. DApp prisijungiama naudojant pirkėjo paskyrą.
+3. Patikrinama kataloge rodoma pradinė prekės kaina.
+4. Neatnaujinant naršyklės puslapio, vykdomas
+   `scripts/change-price.ts` scenarijus.
+5. Prekės kaina išmaniojoje sutartyje pakeičiama
+   iš 0.05 ETH į 0.08 ETH.
+6. Pirkėjas paspaudžia Buy Product.
+7. Stebima sistemos reakcija.
+
+Kainos keitimo scenarijaus paleidimo komanda:
+
+`npx hardhat run scripts/change-price.ts --network localhost`
+
+| Vertinamas kriterijus             | v0.2 rezultatas        | v0.3 rezultatas |
+| --------------------------------- | ---------------------- | --------------- |
+| Pradinė rodoma kaina              | 0.05 ETH               | 0.05 ETH        |
+| Aktualioji kaina sutartyje        | 0.08 ETH               | 0.08 ETH        |
+| Kainos pokytis                    | 60 %                   | 60 %            |
+| MetaMask mokėjimo užklausa        | Pateikiama už 0.08 ETH | Nepateikiama    |
+| Įspėjimas apie kainos pasikeitimą | Nėra                   | Yra             |
+| Automatinis katalogo atnaujinimas | Ne                     | Taip            |
+| Pakartotinis pirkėjo sprendimas   | DApp nereikalaujamas   | Reikalaujamas   |
+
+Realizuotas patobulinimas skirtas užtikrinti, kad
+pirkėjas prieš inicijuodamas mokėjimą būtų informuotas
+apie prekės kainos pasikeitimą.
+
+## Gas sąnaudų analizė (v0.3)
+
+Siekiant įvertinti išmaniosios sutarties funkcijų
+vykdymo sąnaudas, atlikti septynių skirtingų
+transakcijų matavimai.
+
+### Eksperimento aplinka
+
+- DApp versija – v0.3.
+- Ethereum tinklas – Hardhat Local Network.
+- Hardhat versija – 3.24.0.
+- Chain ID – 31337.
+- Transakcijų pasirašymas – MetaMask.
+- Transakcijų duomenų nuskaitymas – ethers.js 6.
+- Matavimo šaltinis – patvirtintų transakcijų kvitai.
+
+Matavimai atlikti vykdant pagrindinį prekybos
+scenarijų per decentralizuotos aplikacijos grafinę
+sąsają ir papildomai sukuriant naują prekę.
+
+### Matavimų rezultatai
+
+| Solidity funkcija  | Dalyvis | Blokas |   Gas used | Effective gas price (Gwei) |    Transaction fee (ETH) | Transaction value (ETH) |
+| ------------------ | ------- | -----: | ---------: | -------------------------: | -----------------------: | ----------------------: |
+| `placeOrder()`     | Buyer   |     10 |     177168 |                1.272392088 |     0.000225427161446784 |                    0.03 |
+| `confirmOrder()`   | Seller  |     11 |      70468 |                1.238544157 |     0.000087277729655476 |                       0 |
+| `assignCourier()`  | Seller  |     12 |      57965 |                1.208796178 |      0.00007006787045777 |                       0 |
+| `markDelivered()`  | Courier |     13 |      35261 |                1.182747085 |     0.000041704844964185 |                       0 |
+| `confirmReceipt()` | Buyer   |     14 |      58131 |                1.159930549 |     0.000067427922743919 |                       0 |
+| `withdraw()`       | Seller  |     15 |      30392 |                1.139977968 |     0.000034646210403456 |                       0 |
+| `addProduct()`     | Seller  |     16 |     143242 |                1.122498448 |     0.000160788922688416 |                       0 |
+| **Iš viso**        |         |        | **572627** |                            | **0.000687340662360006** |                **0.03** |
+
+### Transakcijų atliekami būsenos pakeitimai
+
+| Funkcija           | Atliekami išmaniosios sutarties pakeitimai                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `placeOrder()`     | Sukuriamas užsakymas, sumažinamas prekės likutis, padidinamas užsakymų skaitiklis ir priimamas mokėjimas. |
+| `confirmOrder()`   | Pakeičiama užsakymo būsena ir nustatomas pristatymo terminas.                                             |
+| `assignCourier()`  | Išsaugomas kurjerio adresas ir pakeičiama užsakymo būsena.                                                |
+| `markDelivered()`  | Užsakymo būsena pakeičiama į Delivered.                                                                   |
+| `confirmReceipt()` | Užsakymo būsena pakeičiama į Completed ir pardavėjui priskiriamos atsiimtinos lėšos.                      |
+| `withdraw()`       | Atsiimtinų lėšų reikšmė nustatoma į nulį ir lėšos pervedamos dalyviui.                                    |
+| `addProduct()`     | Sukuriamas naujas prekės įrašas ir padidinamas prekių skaitiklis.                                         |
+
+### Gas sąnaudų rezultatų analizė
+
+Didžiausias gas kiekis buvo sunaudotas vykdant
+`placeOrder()` funkciją – 177168 gas. Šios funkcijos
+metu sukuriamas naujas užsakymas, atnaujinamas
+prekės likutis, padidinamas užsakymų skaitiklis
+ir priimamos pirkėjo pervestos lėšos.
+
+Antroje vietoje pagal gas sąnaudas yra `addProduct()`
+funkcija – 143242 gas. Jos metu sukuriama nauja
+prekės duomenų struktūra ir atnaujinamas prekių
+skaitiklis.
+
+`confirmOrder()`, `assignCourier()` ir
+`confirmReceipt()` funkcijos sunaudojo mažiau gas,
+nes jų metu atnaujinami jau egzistuojantys
+užsakymų duomenys.
+
+Mažiausias gas kiekis buvo sunaudotas vykdant
+`withdraw()` funkciją – 30392 gas, bei
+`markDelivered()` funkciją – 35261 gas.
+
+Brangiausia išmatuota funkcija `placeOrder()`
+sunaudojo maždaug 5.83 karto daugiau gas nei
+`withdraw()` funkcija.
+
+Bendras septynių transakcijų sunaudotas gas kiekis
+sudarė 572627 gas, o bendras transakcijų mokestis –
+0.000687340662360006 ETH.
+
+Gauti rezultatai parodo, kad naujų duomenų struktūrų
+kūrimas blokų grandinėje šiame eksperimente
+reikalavo daugiau gas nei jau egzistuojančių
+duomenų atnaujinimas.
+
+Gas sąnaudos priklauso ne tik nuo funkcijos atliekamų
+operacijų, bet ir nuo ankstesnės sutarties būsenos,
+įvesties duomenų bei saugyklos operacijų.
+
+Faktinis transakcijos mokestis taip pat priklauso
+nuo transakcijos vykdymo metu taikomos gas kainos.
+
+Pateikti rezultatai gauti vietiniame testiniame
+tinkle, todėl jie neatspindi faktinių Ethereum
+pagrindinio tinklo transakcijų kainų.
+
+### Pavyzdinis transakcijos mokesčio apskaičiavimas
+
+Transakcijos mokestis apskaičiuojamas pagal formulę:
+
+Fee = GasUsed × EffectiveGasPrice
+
+Pasirinkta `placeOrder()` funkcijos transakcija:
+
+- Bloko numeris: 10.
+- Gas used: 177168.
+- Effective gas price: 1.272392088 Gwei.
+- Transaction value: 0.03 ETH.
+
+Transakcijos identifikatorius:
+
+`0xc9e0cf94b3adf8e399d4551dacf026396f9a104a6509e5342eb62b96f40b6d1e`
+
+Kadangi 1 Gwei = 10^9 Wei:
+
+1.272392088 Gwei = 1272392088 Wei
+
+Fee = 177168 × 1272392088
+
+Fee = 225427161446784 Wei
+
+Kadangi 1 ETH = 10^18 Wei:
+
+Fee = 225427161446784 / 10^18
+
+Fee = 0.000225427161446784 ETH
+
+Bendra pirkėjo išleista suma:
+
+0.03 + 0.000225427161446784 =
+0.030225427161446784 ETH
+
+Apskaičiuotas transakcijos mokestis tiksliai sutampa
+su decentralizuotoje aplikacijoje atvaizduojamu
+transakcijos mokesčiu.
+
+Svarbu atskirti transakcijos mokestį nuo transakcijos
+vertės. Prekės įsigijimui skirti 0.03 ETH perduodami
+išmaniajai sutarčiai, o gas mokestis sumokamas už
+transakcijos vykdymą Ethereum tinkle.
+
+`withdraw()` transakcijos vertė yra lygi 0 ETH,
+nes dalyvis nesiunčia papildomų ETH į sutartį.
+Tačiau pati sutartis šios transakcijos metu
+perveda dalyviui jam priklausančias lėšas.
+
+### Duomenų nuskaitymas naudojant eth_call
+
+Ne visi decentralizuotos aplikacijos veiksmai
+reikalauja blokų grandinės transakcijų.
+
+Prekių katalogui, užsakymų informacijai ir
+atsiimtinoms lėšoms nuskaityti naudojamos
+išmaniosios sutarties skaitymo funkcijos:
+
+- `productCount()`
+- `products()`
+- `orderCount()`
+- `orders()`
+- `pendingWithdrawals()`
+- `seller()`
+
+Pavyzdžiui, DApp funkcijoje `loadProducts()`
+naudojamas išmaniosios sutarties funkcijos
+kvietimas:
+
+`const product = await contract.products(id);`
+
+Šio kvietimo metu ethers.js biblioteka naudoja
+Ethereum JSON-RPC `eth_call` metodą.
+
+`eth_call` leidžia nuskaityti išmaniosios sutarties
+duomenis nekeičiant blokų grandinės būsenos.
+
+Tokiam kvietimui nereikalingas transakcijos
+pasirašymas MetaMask piniginėje, nesukuriamas
+naujas blokas vien dėl šio kvietimo ir vartotojas
+nemoka transakcijos mokesčio.
+
+Nors Ethereum mazgas atlieka skaičiavimo operacijas,
+už šį skaitymo kvietimą vartotojo ETH balansas
+nėra sumažinamas.
+
+Tuo duomenų nuskaitymas skiriasi nuo duomenis
+keičiančių funkcijų, tokių kaip `placeOrder()`,
+`confirmOrder()` arba `withdraw()`.
+
+### Galimos MetaMask problemos vietiniame tinkle
+
+Pakartotinai paleidus vietinį Hardhat tinklą,
+MetaMask gali išsaugoti ankstesnės tinklo būsenos
+transakcijų skaitiklio (nonce) duomenis.
+
+V0.3 versijos testavimo metu susidurta su klaidos
+pranešimu `could not coalesce error`, dėl kurio
+nepavyko vykdyti pirkimo transakcijų.
+
+Problema buvo išspręsta MetaMask nustatymuose
+pasirinkus:
+
+Settings → Advanced → Clear activity and nonce data
+
+Išvalius vietinio tinklo testinės paskyros
+transakcijų istoriją ir nonce duomenis,
+transakcijos vėl buvo vykdomos sėkmingai.
+
+Šis veiksmas nepašalina Ethereum paskyros ir
+nepakeičia blokų grandinėje saugomų lėšų.
+
+## Išvados
+
+Projekto metu sukurta decentralizuota prekių pirkimo
+ir pristatymo aplikacija, naudojanti Ethereum blokų
+grandinės technologiją, Solidity išmaniąją sutartį
+ir MetaMask piniginę.
+
+Realizuotas visas pagrindinis prekybos procesas,
+apimantis prekių paskelbimą, užsakymų pateikimą,
+mokėjimų saugojimą išmaniojoje sutartyje, kurjerio
+paskyrimą, pristatymo patvirtinimą ir lėšų atsiėmimą.
+
+Bazinis verslo modelis išplėstas kelių prekių ir
+užsakymų valdymu, prekių likučių apskaita, kainų
+ir aktyvumo valdymu bei papildomomis lėšų
+grąžinimo taisyklėmis.
+
+Sukurta prie skirtingų ekranų dydžių prisitaikanti
+grafinė sąsaja, leidžianti visiems sistemos
+dalyviams atlikti jiems priskirtus veiksmus.
+
+Dirbtinio intelekto atlikta kodo peržiūra padėjo
+nustatyti papildomas sistemos tobulinimo galimybes.
+Realizuoti patobulinimai orientuoti į pirkėjo
+apsaugą, asinchroninio duomenų atnaujinimo
+patikimumą ir transakcijų skaidrumą.
+
+Atlikta gas sąnaudų analizė leido praktiškai
+įvertinti skirtingų išmaniosios sutarties funkcijų
+vykdymo sąnaudas bei nustatyti skirtumus tarp
+duomenų nuskaitymo ir būseną keičiančių transakcijų.
+
+Sukurtas sprendimas demonstruoja išmaniųjų sutarčių
+pritaikymo elektroninės prekybos procesuose
+galimybes, tačiau prieš naudojant sistemą realioje
+aplinkoje būtų reikalingas papildomas saugumo
+auditas ir ginčų sprendimo mechanizmas.
