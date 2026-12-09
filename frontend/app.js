@@ -163,17 +163,17 @@ async function loadAccountDetails() {
   pendingFundsElement.textContent = ethers.formatEther(pendingFunds) + " ETH";
 }
 async function loadProducts() {
-  productsElement.replaceChildren();
+  const contract = marketplace;
+  const fragment = document.createDocumentFragment();
 
-  const productCount = await marketplace.productCount();
+  const productCount = await contract.productCount();
 
   if (productCount === 0n) {
-    productsElement.textContent = "No products available.";
-    return;
+    fragment.append("No products available.");
   }
 
   for (let id = 1n; id <= productCount; id++) {
-    const product = await marketplace.products(id);
+    const product = await contract.products(id);
 
     const card = document.createElement("article");
     card.className = "product-card";
@@ -193,8 +193,14 @@ async function loadProducts() {
         `;
 
     card.append(title, details);
-    productsElement.appendChild(card);
+    fragment.appendChild(card);
   }
+
+  if (contract !== marketplace) {
+    return;
+  }
+
+  productsElement.replaceChildren(fragment);
 }
 async function switchAccount() {
   if (!window.ethereum) {
