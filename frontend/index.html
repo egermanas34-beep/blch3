@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Decentralized Marketplace</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>Decentralized Marketplace</h1>
+      <button id="connectWallet">Connect Wallet</button>
+    </header>
+
+    <main>
+      <section class="wallet-info">
+        <h2>Wallet information</h2>
+
+        <p>Account: <span id="account">Not connected</span></p>
+        <p>Network: <span id="network">Unknown</span></p>
+        <p>Balance: <span id="balance">-</span></p>
+        <p id="status" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Products</h2>
+        <div id="products"></div>
+      </section>
+
+      <section>
+        <h2>Orders</h2>
+        <div id="orders"></div>
+      </section>
+    </main>
+  </body>
+</html>
