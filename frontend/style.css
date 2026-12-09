@@ -495,3 +495,7 @@ input:focus {
     grid-template-columns: 1fr;
   }
 }
+#transactionStatus {
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
