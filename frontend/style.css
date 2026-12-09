@@ -66,3 +66,34 @@ button:disabled {
   font-weight: bold;
   color: #475569;
 }
+#products {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.product-card {
+  padding: 20px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.product-card h3 {
+  margin-top: 0;
+  color: #172554;
+}
+
+.active {
+  color: #15803d;
+  font-weight: bold;
+}
+
+.inactive {
+  color: #b91c1c;
+  font-weight: bold;
+}
+
+#contractAddress {
+  overflow-wrap: anywhere;
+}

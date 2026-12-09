@@ -5,12 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Decentralized Marketplace</title>
     <link rel="stylesheet" href="style.css" />
+    <script src="ethers.umd.min.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
     <header>
       <h1>Decentralized Marketplace</h1>
-      <button id="connectWallet">Connect Wallet</button>
+      <div class="wallet-actions">
+        <button id="connectWallet">Connect Wallet</button>
+        <button id="switchAccount" hidden>Switch Account</button>
+      </div>
     </header>
 
     <main>
@@ -20,6 +24,9 @@
         <p>Account: <span id="account">Not connected</span></p>
         <p>Network: <span id="network">Unknown</span></p>
         <p>Balance: <span id="balance">-</span></p>
+        <p>Role: <span id="role">-</span></p>
+        <p>Contract: <span id="contractAddress">-</span></p>
+        <p>Available funds: <span id="pendingFunds">-</span></p>
         <p id="status" role="status"></p>
       </section>
 
