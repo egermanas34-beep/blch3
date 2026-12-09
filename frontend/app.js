@@ -42,7 +42,8 @@ let signer = null;
 let marketplace = null;
 let sellerAddress = null;
 let transactionPending = false;
-
+let walletRefreshId = 0;
+let walletLoading = false;
 async function connectWallet() {
   if (!window.ethereum) {
     statusElement.textContent = "MetaMask is not installed!";
@@ -68,6 +69,9 @@ async function connectWallet() {
 }
 
 async function updateWalletInfo() {
+  const refreshId = ++walletRefreshId;
+  walletLoading = true;
+
   withdrawButton.hidden = true;
   sellerPanel.hidden = true;
 
@@ -75,20 +79,26 @@ async function updateWalletInfo() {
   provider = null;
   signer = null;
   sellerAddress = null;
+  currentAccount = null;
 
   roleElement.textContent = "-";
   contractAddressElement.textContent = "-";
   pendingFundsElement.textContent = "-";
+
   productsElement.replaceChildren();
   ordersElement.replaceChildren();
-  currentAccount = null;
+
   accountElement.textContent = "Not connected";
   balanceElement.textContent = "-";
   networkElement.textContent = "Unknown";
   connectButton.textContent = "Connect Wallet";
   switchAccountButton.hidden = true;
+
   productCountSummary.textContent = "0 products";
   orderCountSummary.textContent = "0 visible orders";
+
+  statusElement.textContent = "Loading wallet information...";
+
   try {
     const accounts = await window.ethereum.request({
       method: "eth_accounts",
@@ -97,6 +107,10 @@ async function updateWalletInfo() {
     const chainId = await window.ethereum.request({
       method: "eth_chainId",
     });
+
+    if (refreshId !== walletRefreshId) {
+      return;
+    }
 
     const isHardhat = BigInt(chainId) === HARDHAT_CHAIN_ID;
 
@@ -109,10 +123,13 @@ async function updateWalletInfo() {
       return;
     }
 
-    currentAccount = accounts[0];
-    accountElement.textContent = currentAccount;
+    const account = accounts[0];
+
+    currentAccount = account;
+    accountElement.textContent = account;
     connectButton.textContent = "Wallet Connected";
     switchAccountButton.hidden = false;
+
     if (!isHardhat) {
       statusElement.textContent = "Please switch to Hardhat Local Network.";
       return;
@@ -120,21 +137,35 @@ async function updateWalletInfo() {
 
     const balance = await window.ethereum.request({
       method: "eth_getBalance",
-      params: [currentAccount, "latest"],
+      params: [account, "latest"],
     });
+
+    if (refreshId !== walletRefreshId) {
+      return;
+    }
 
     balanceElement.textContent = formatBalance(balance) + " ETH";
 
-    await initializeContract();
+    await initializeContract(refreshId, account);
+
+    if (refreshId !== walletRefreshId) {
+      return;
+    }
 
     statusElement.textContent =
       "Wallet and Marketplace connected successfully!";
   } catch (error) {
-    statusElement.textContent =
-      "Failed to load wallet information: " + error.message;
+    if (refreshId === walletRefreshId) {
+      statusElement.textContent =
+        "Failed to load wallet information: " + error.message;
+    }
+  } finally {
+    if (refreshId === walletRefreshId) {
+      walletLoading = false;
+    }
   }
 }
-async function initializeContract() {
+async function initializeContract(refreshId, account) {
   const response = await fetch("contract.json", {
     cache: "no-store",
   });
@@ -145,28 +176,44 @@ async function initializeContract() {
 
   const contractData = await response.json();
 
-  provider = new ethers.BrowserProvider(window.ethereum);
-  signer = await provider.getSigner(currentAccount);
+  const localProvider = new ethers.BrowserProvider(window.ethereum);
 
-  const code = await provider.getCode(contractData.address);
+  const localSigner = await localProvider.getSigner(account);
+
+  const code = await localProvider.getCode(contractData.address);
 
   if (code === "0x") {
     throw new Error("Contract is not deployed on this network.");
   }
 
-  marketplace = new ethers.Contract(
+  const localContract = new ethers.Contract(
     contractData.address,
     contractData.abi,
-    signer,
+    localSigner,
   );
 
-  sellerAddress = await marketplace.seller();
+  const localSeller = await localContract.seller();
+
+  if (refreshId !== walletRefreshId) {
+    return;
+  }
+
+  provider = localProvider;
+  signer = localSigner;
+  marketplace = localContract;
+  sellerAddress = localSeller;
 
   contractAddressElement.textContent = contractData.address;
 
-  await loadAccountDetails();
-  await loadProducts();
-  await loadOrders();
+  await loadAccountDetails(refreshId);
+
+  if (refreshId !== walletRefreshId) return;
+
+  await loadProducts(refreshId);
+
+  if (refreshId !== walletRefreshId) return;
+
+  await loadOrders(refreshId);
 }
 function formatBalance(balance) {
   const wei = BigInt(balance);
@@ -183,7 +230,7 @@ if (window.ethereum) {
 
   updateWalletInfo();
 }
-async function loadAccountDetails() {
+async function loadAccountDetails(refreshId) {
   const contract = marketplace;
   const account = currentAccount;
 
@@ -191,7 +238,11 @@ async function loadAccountDetails() {
 
   const pendingFunds = await contract.pendingWithdrawals(account);
 
-  if (contract !== marketplace || account !== currentAccount) {
+  if (
+    refreshId !== walletRefreshId ||
+    contract !== marketplace ||
+    account !== currentAccount
+  ) {
     return;
   }
 
@@ -238,7 +289,7 @@ function getStatusMeta(status) {
       return { text: "Unknown", className: "status-inactive" };
   }
 }
-async function loadProducts() {
+async function loadProducts(refreshId) {
   const contract = marketplace;
   const fragment = document.createDocumentFragment();
 
@@ -247,7 +298,6 @@ async function loadProducts() {
     !!currentAccount;
 
   const productCount = await contract.productCount();
-  productCountSummary.textContent = `${productCount.toString()} products`;
 
   if (productCount === 0n) {
     const empty = document.createElement("div");
@@ -306,9 +356,11 @@ async function loadProducts() {
     fragment.appendChild(card);
   }
 
-  if (contract !== marketplace) {
+  if (refreshId !== walletRefreshId || contract !== marketplace) {
     return;
   }
+
+  productCountSummary.textContent = `${productCount.toString()} products`;
 
   productsElement.replaceChildren(fragment);
 }
@@ -340,7 +392,12 @@ async function runTransaction(action) {
   if (transactionPending) {
     return false;
   }
+  if (walletLoading) {
+    transactionStatusElement.textContent =
+      "Please wait until wallet information is loaded.";
 
+    return false;
+  }
   if (!marketplace || !currentAccount) {
     transactionStatusElement.textContent = "Please connect your wallet first.";
     return false;
@@ -377,11 +434,51 @@ async function runTransaction(action) {
     transactionStatusElement.textContent =
       "Transaction submitted. Waiting for confirmation...";
 
-    await tx.wait();
+    const receipt = await tx.wait();
+
+    const gasUsed = receipt.gasUsed;
+    const gasPrice = receipt.gasPrice;
+    const transactionFee = gasUsed * gasPrice;
+
+    const transactionDetails = {
+      transactionHash: receipt.hash,
+      blockNumber: receipt.blockNumber,
+      sender: receipt.from,
+      gasUsed: gasUsed.toString(),
+      effectiveGasPriceWei: gasPrice.toString(),
+      effectiveGasPriceGwei: ethers.formatUnits(gasPrice, "gwei"),
+      transactionFeeWei: transactionFee.toString(),
+      transactionFeeETH: ethers.formatEther(transactionFee),
+      transactionValueETH: ethers.formatEther(tx.value),
+    };
+
+    console.table(transactionDetails);
 
     transactionStatusElement.className = "active";
+
     transactionStatusElement.textContent =
-      "Transaction completed successfully!";
+      "Transaction completed successfully!\n" +
+      "Transaction hash: " +
+      receipt.hash +
+      "\n" +
+      "Sender: " +
+      receipt.from +
+      "\n" +
+      "Block: " +
+      receipt.blockNumber +
+      "\n" +
+      "Gas used: " +
+      gasUsed.toString() +
+      "\n" +
+      "Effective gas price: " +
+      ethers.formatUnits(gasPrice, "gwei") +
+      " Gwei\n" +
+      "Transaction fee: " +
+      ethers.formatEther(transactionFee) +
+      " ETH\n" +
+      "Transaction value: " +
+      ethers.formatEther(tx.value) +
+      " ETH";
 
     await updateWalletInfo();
 
@@ -395,7 +492,9 @@ async function runTransaction(action) {
       transactionStatusElement.textContent =
         error.reason || error.shortMessage || error.message;
     }
-
+    if (error.code === "PRICE_CHANGED" && contract === marketplace) {
+      await updateWalletInfo();
+    }
     return false;
   } finally {
     transactionPending = false;
@@ -521,10 +620,27 @@ function createSellerControls(product) {
 
   return controls;
 }
-async function placeOrder(productId, quantityInput) {
+async function placeOrder(productId, quantityInput, expectedPrice) {
   return runTransaction(async (contract) => {
     const quantity = parseQuantity(quantityInput);
     const product = await contract.products(productId);
+
+    if (contract !== marketplace) {
+      throw new Error("Wallet account or network has changed.");
+    }
+
+    if (product.price !== expectedPrice) {
+      const error = new Error(
+        "Product price has changed from " +
+          ethers.formatEther(expectedPrice) +
+          " ETH to " +
+          ethers.formatEther(product.price) +
+          " ETH. Please review the new price.",
+      );
+
+      error.code = "PRICE_CHANGED";
+      throw error;
+    }
 
     if (!product.active) {
       throw new Error("Product is not active.");
@@ -534,7 +650,7 @@ async function placeOrder(productId, quantityInput) {
       throw new Error("Insufficient stock.");
     }
 
-    const totalPrice = product.price * quantity;
+    const totalPrice = expectedPrice * quantity;
 
     return contract.placeOrder(productId, quantity, { value: totalPrice });
   });
@@ -592,7 +708,7 @@ function createBuyerControls(product) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    await placeOrder(product.id, quantityInput.value);
+    await placeOrder(product.id, quantityInput.value, product.price);
   });
 
   updateTotal();
@@ -669,7 +785,7 @@ function createBuyerOrderControls(order, currentTime) {
 
   return controls;
 }
-async function loadOrders() {
+async function loadOrders(refreshId) {
   const contract = marketplace;
   const account = currentAccount;
   const currentProvider = provider;
@@ -678,13 +794,12 @@ async function loadOrders() {
     return;
   }
 
+  const isSeller = account.toLowerCase() === sellerAddress.toLowerCase();
   const fragment = document.createDocumentFragment();
 
   const orderCount = await contract.orderCount();
   const latestBlock = await currentProvider.getBlock("latest");
   const currentTime = BigInt(latestBlock.timestamp);
-
-  const isSeller = account.toLowerCase() === sellerAddress.toLowerCase();
 
   let visibleOrders = 0;
 
@@ -762,8 +877,6 @@ async function loadOrders() {
     fragment.appendChild(card);
   }
 
-  orderCountSummary.textContent = `${visibleOrders} visible orders`;
-
   if (visibleOrders === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
@@ -771,9 +884,15 @@ async function loadOrders() {
     fragment.appendChild(empty);
   }
 
-  if (contract !== marketplace || account !== currentAccount) {
+  if (
+    refreshId !== walletRefreshId ||
+    contract !== marketplace ||
+    account !== currentAccount
+  ) {
     return;
   }
+
+  orderCountSummary.textContent = `${visibleOrders} visible orders`;
 
   ordersElement.replaceChildren(fragment);
 }
