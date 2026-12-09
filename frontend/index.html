@@ -9,53 +9,136 @@
     <script src="app.js" defer></script>
   </head>
   <body>
-    <header>
-      <h1>Decentralized Marketplace</h1>
-      <div class="wallet-actions">
-        <button id="connectWallet">Connect Wallet</button>
-        <button id="switchAccount" hidden>Switch Account</button>
-      </div>
-    </header>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">Blockchain DApp</p>
+          <h1>Decentralized Marketplace</h1>
+          <p class="subtitle">
+            Seller, Buyer and Courier workflow on Hardhat Local Network
+          </p>
+        </div>
 
-    <main>
-      <section class="wallet-info">
-        <h2>Wallet information</h2>
+        <div class="wallet-actions">
+          <button id="connectWallet">Connect Wallet</button>
+          <button id="switchAccount" hidden>Switch Account</button>
+        </div>
+      </header>
 
-        <p>Account: <span id="account">Not connected</span></p>
-        <p>Network: <span id="network">Unknown</span></p>
-        <p>Balance: <span id="balance">-</span></p>
-        <p>Role: <span id="role">-</span></p>
-        <p>Contract: <span id="contractAddress">-</span></p>
-        <p>Available funds: <span id="pendingFunds">-</span></p>
-        <button id="withdrawFunds" hidden>Withdraw Funds</button>
-        <p id="status" role="status"></p>
-        <p id="transactionStatus" role="status"></p>
-      </section>
-      <section id="sellerPanel" hidden>
-        <h2>Add new product</h2>
+      <main class="app-main">
+        <section class="panel wallet-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Wallet overview</h2>
+              <p>Current account, contract connection and available funds.</p>
+            </div>
+          </div>
 
-        <form id="addProductForm">
-          <label for="productName">Product name</label>
-          <input type="text" id="productName" required />
+          <div class="info-grid">
+            <article class="info-card">
+              <span class="info-label">Account</span>
+              <strong id="account">Not connected</strong>
+            </article>
 
-          <label for="productPrice">Price (ETH)</label>
-          <input type="text" id="productPrice" inputmode="decimal" required />
+            <article class="info-card">
+              <span class="info-label">Role</span>
+              <strong id="role">-</strong>
+            </article>
 
-          <label for="productStock">Stock</label>
-          <input type="number" id="productStock" min="1" step="1" required />
+            <article class="info-card">
+              <span class="info-label">Network</span>
+              <strong id="network">Unknown</strong>
+            </article>
 
-          <button type="submit">Add Product</button>
-        </form>
-      </section>
-      <section>
-        <h2>Products</h2>
-        <div id="products"></div>
-      </section>
+            <article class="info-card">
+              <span class="info-label">Balance</span>
+              <strong id="balance">-</strong>
+            </article>
 
-      <section>
-        <h2>Orders</h2>
-        <div id="orders"></div>
-      </section>
-    </main>
+            <article class="info-card">
+              <span class="info-label">Available funds</span>
+              <strong id="pendingFunds">-</strong>
+            </article>
+
+            <article class="info-card info-card-wide">
+              <span class="info-label">Contract address</span>
+              <strong id="contractAddress">-</strong>
+            </article>
+          </div>
+
+          <p id="status" role="status"></p>
+          <p id="transactionStatus" role="status"></p>
+
+          <button id="withdrawFunds" hidden>Withdraw Funds</button>
+        </section>
+
+        <section id="sellerPanel" class="panel" hidden>
+          <div class="panel-header">
+            <div>
+              <h2>Add new product</h2>
+              <p>Create a new marketplace product directly from the DApp.</p>
+            </div>
+          </div>
+
+          <form id="addProductForm" class="form-grid">
+            <div class="form-field">
+              <label for="productName">Product name</label>
+              <input type="text" id="productName" required />
+            </div>
+
+            <div class="form-field">
+              <label for="productPrice">Price (ETH)</label>
+              <input
+                type="text"
+                id="productPrice"
+                inputmode="decimal"
+                required
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="productStock">Stock</label>
+              <input
+                type="number"
+                id="productStock"
+                min="1"
+                step="1"
+                required
+              />
+            </div>
+
+            <div class="form-actions">
+              <button type="submit">Add Product</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Products</h2>
+              <p>Browse products and manage catalog actions.</p>
+            </div>
+
+            <span class="pill" id="productCountSummary">0 products</span>
+          </div>
+
+          <div id="products" class="cards-grid"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Orders</h2>
+              <p>Track all relevant orders and their current status.</p>
+            </div>
+
+            <span class="pill" id="orderCountSummary">0 visible orders</span>
+          </div>
+
+          <div id="orders" class="orders-grid"></div>
+        </section>
+      </main>
+    </div>
   </body>
 </html>

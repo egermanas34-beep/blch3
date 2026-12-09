@@ -13,6 +13,8 @@ const sellerPanel = document.getElementById("sellerPanel");
 const addProductForm = document.getElementById("addProductForm");
 const withdrawButton = document.getElementById("withdrawFunds");
 const transactionStatusElement = document.getElementById("transactionStatus");
+const productCountSummary = document.getElementById("productCountSummary");
+const orderCountSummary = document.getElementById("orderCountSummary");
 
 const HARDHAT_CHAIN_ID = 31337n;
 const OrderStatus = {
@@ -68,6 +70,7 @@ async function connectWallet() {
 async function updateWalletInfo() {
   withdrawButton.hidden = true;
   sellerPanel.hidden = true;
+
   marketplace = null;
   provider = null;
   signer = null;
@@ -84,7 +87,8 @@ async function updateWalletInfo() {
   networkElement.textContent = "Unknown";
   connectButton.textContent = "Connect Wallet";
   switchAccountButton.hidden = true;
-
+  productCountSummary.textContent = "0 products";
+  orderCountSummary.textContent = "0 visible orders";
   try {
     const accounts = await window.ethereum.request({
       method: "eth_accounts",
@@ -198,17 +202,58 @@ async function loadAccountDetails() {
   pendingFundsElement.textContent = ethers.formatEther(pendingFunds) + " ETH";
   withdrawButton.hidden = pendingFunds === 0n;
 }
+function shortenAddress(address) {
+  if (!address || address === ethers.ZeroAddress) {
+    return "Not assigned";
+  }
+
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function formatDeadline(timestamp) {
+  if (timestamp === 0n) {
+    return "Not assigned";
+  }
+
+  return new Date(Number(timestamp) * 1000).toLocaleString();
+}
+
+function getStatusMeta(status) {
+  switch (Number(status)) {
+    case 0:
+      return { text: "Ordered", className: "status-ordered" };
+    case 1:
+      return { text: "Confirmed", className: "status-confirmed" };
+    case 2:
+      return { text: "Shipped", className: "status-shipped" };
+    case 3:
+      return { text: "Delivered", className: "status-delivered" };
+    case 4:
+      return { text: "Completed", className: "status-completed" };
+    case 5:
+      return { text: "Cancelled", className: "status-cancelled" };
+    case 6:
+      return { text: "Refunded", className: "status-refunded" };
+    default:
+      return { text: "Unknown", className: "status-inactive" };
+  }
+}
 async function loadProducts() {
   const contract = marketplace;
+  const fragment = document.createDocumentFragment();
+
   const isSeller =
     currentAccount?.toLowerCase() === sellerAddress?.toLowerCase() &&
     !!currentAccount;
-  const fragment = document.createDocumentFragment();
 
   const productCount = await contract.productCount();
+  productCountSummary.textContent = `${productCount.toString()} products`;
 
   if (productCount === 0n) {
-    fragment.append("No products available.");
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No products available.";
+    fragment.appendChild(empty);
   }
 
   for (let id = 1n; id <= productCount; id++) {
@@ -217,21 +262,40 @@ async function loadProducts() {
     const card = document.createElement("article");
     card.className = "product-card";
 
+    const top = document.createElement("div");
+    top.className = "card-top";
+
     const title = document.createElement("h3");
     title.textContent = product.name;
 
-    const details = document.createElement("div");
+    const status = document.createElement("span");
+    status.className = `status-badge ${
+      product.active ? "status-available" : "status-inactive"
+    }`;
+    status.textContent = product.active ? "Available" : "Inactive";
 
-    details.innerHTML = `
-            <p>Product ID: ${product.id}</p>
-            <p>Price: ${ethers.formatEther(product.price)} ETH</p>
-            <p>Stock: ${product.stock} units</p>
-            <p class="${product.active ? "active" : "inactive"}">
-                ${product.active ? "Available" : "Inactive"}
-            </p>
+    top.append(title, status);
+
+    const metrics = document.createElement("div");
+    metrics.className = "metric-grid";
+    metrics.innerHTML = `
+            <div class="metric-box">
+                <span class="metric-label">Price</span>
+                <strong>${ethers.formatEther(product.price)} ETH</strong>
+            </div>
+            <div class="metric-box">
+                <span class="metric-label">Stock</span>
+                <strong>${product.stock} units</strong>
+            </div>
         `;
 
-    card.append(title, details);
+    const details = document.createElement("div");
+    details.className = "product-details";
+    details.innerHTML = `
+            <p><strong>Product ID:</strong> <span class="product-id">#${product.id}</span></p>
+        `;
+
+    card.append(top, metrics, details);
 
     if (isSeller) {
       card.appendChild(createSellerControls(product));
@@ -638,38 +702,50 @@ async function loadOrders() {
     visibleOrders++;
 
     const product = await contract.products(order.productId);
+    const statusMeta = getStatusMeta(order.status);
 
     const card = document.createElement("article");
     card.className = "order-card";
 
+    const top = document.createElement("div");
+    top.className = "card-top";
+
     const title = document.createElement("h3");
     title.textContent = `Order #${order.id} — ${product.name}`;
 
-    const statusName = ORDER_STATUS_NAMES[Number(order.status)];
+    const status = document.createElement("span");
+    status.className = `status-badge ${statusMeta.className}`;
+    status.textContent = statusMeta.text;
 
-    const deadline =
-      order.deadline === 0n
-        ? "Not assigned"
-        : new Date(Number(order.deadline) * 1000).toLocaleString();
+    top.append(title, status);
 
-    const courier =
-      order.courier === ethers.ZeroAddress ? "Not assigned" : order.courier;
-
-    const details = document.createElement("div");
-
-    details.innerHTML = `
-            <p>Status: <strong>${statusName}</strong></p>
-            <p>Product ID: ${order.productId}</p>
-            <p>Quantity: ${order.quantity} units</p>
-            <p>Total price:
-                ${ethers.formatEther(order.totalPrice)} ETH
-            </p>
-            <p>Buyer: ${order.buyer}</p>
-            <p>Courier: ${courier}</p>
-            <p>Delivery deadline: ${deadline}</p>
+    const metrics = document.createElement("div");
+    metrics.className = "metric-grid";
+    metrics.innerHTML = `
+            <div class="metric-box">
+                <span class="metric-label">Quantity</span>
+                <strong>${order.quantity} units</strong>
+            </div>
+            <div class="metric-box">
+                <span class="metric-label">Total price</span>
+                <strong>${ethers.formatEther(order.totalPrice)} ETH</strong>
+            </div>
         `;
 
-    card.append(title, details);
+    const details = document.createElement("div");
+    details.className = "order-details";
+    details.innerHTML = `
+            <p><strong>Product ID:</strong> #${order.productId}</p>
+            <p><strong>Buyer:</strong> <span class="mono">${shortenAddress(
+              order.buyer,
+            )}</span></p>
+            <p><strong>Courier:</strong> <span class="mono">${shortenAddress(
+              order.courier,
+            )}</span></p>
+            <p><strong>Deadline:</strong> ${formatDeadline(order.deadline)}</p>
+        `;
+
+    card.append(top, metrics, details);
 
     if (isSeller) {
       card.appendChild(createSellerOrderControls(order, currentTime));
@@ -686,8 +762,13 @@ async function loadOrders() {
     fragment.appendChild(card);
   }
 
+  orderCountSummary.textContent = `${visibleOrders} visible orders`;
+
   if (visibleOrders === 0) {
-    fragment.append("No orders available.");
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No orders available.";
+    fragment.appendChild(empty);
   }
 
   if (contract !== marketplace || account !== currentAccount) {
