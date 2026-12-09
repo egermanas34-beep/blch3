@@ -1,4 +1,5 @@
 import { network } from "hardhat";
+import { writeFile, copyFile } from "node:fs/promises";
 
 const { ethers } = await network.create();
 
@@ -32,3 +33,20 @@ await (
 
 console.log("Initial products added successfully!");
 console.log("Total products:", (await marketplace.productCount()).toString());
+
+const contractData = {
+  address: await marketplace.getAddress(),
+  abi: JSON.parse(marketplace.interface.formatJson()),
+};
+
+await writeFile(
+  "frontend/contract.json",
+  JSON.stringify(contractData, null, 2),
+);
+
+await copyFile(
+  "node_modules/ethers/dist/ethers.umd.min.js",
+  "frontend/ethers.umd.min.js",
+);
+
+console.log("Frontend configuration saved successfully!");
