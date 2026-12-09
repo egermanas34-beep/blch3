@@ -11,11 +11,29 @@ const ordersElement = document.getElementById("orders");
 const switchAccountButton = document.getElementById("switchAccount");
 const sellerPanel = document.getElementById("sellerPanel");
 const addProductForm = document.getElementById("addProductForm");
-
+const withdrawButton = document.getElementById("withdrawFunds");
 const transactionStatusElement = document.getElementById("transactionStatus");
 
 const HARDHAT_CHAIN_ID = 31337n;
+const OrderStatus = {
+  Ordered: 0n,
+  Confirmed: 1n,
+  Shipped: 2n,
+  Delivered: 3n,
+  Completed: 4n,
+  Cancelled: 5n,
+  Refunded: 6n,
+};
 
+const ORDER_STATUS_NAMES = [
+  "Ordered",
+  "Confirmed",
+  "Shipped",
+  "Delivered",
+  "Completed",
+  "Cancelled",
+  "Refunded",
+];
 let currentAccount = null;
 let provider = null;
 let signer = null;
@@ -48,6 +66,7 @@ async function connectWallet() {
 }
 
 async function updateWalletInfo() {
+  withdrawButton.hidden = true;
   sellerPanel.hidden = true;
   marketplace = null;
   provider = null;
@@ -143,6 +162,7 @@ async function initializeContract() {
 
   await loadAccountDetails();
   await loadProducts();
+  await loadOrders();
 }
 function formatBalance(balance) {
   const wei = BigInt(balance);
@@ -176,6 +196,7 @@ async function loadAccountDetails() {
   sellerPanel.hidden = !isSeller;
 
   pendingFundsElement.textContent = ethers.formatEther(pendingFunds) + " ETH";
+  withdrawButton.hidden = pendingFunds === 0n;
 }
 async function loadProducts() {
   const contract = marketplace;
@@ -214,6 +235,8 @@ async function loadProducts() {
 
     if (isSeller) {
       card.appendChild(createSellerControls(product));
+    } else {
+      card.appendChild(createBuyerControls(product));
     }
 
     fragment.appendChild(card);
@@ -434,6 +457,238 @@ function createSellerControls(product) {
 
   return controls;
 }
+async function placeOrder(productId, quantityInput) {
+  return runTransaction(async (contract) => {
+    const quantity = parseQuantity(quantityInput);
+    const product = await contract.products(productId);
+
+    if (!product.active) {
+      throw new Error("Product is not active.");
+    }
+
+    if (quantity > product.stock) {
+      throw new Error("Insufficient stock.");
+    }
+
+    const totalPrice = product.price * quantity;
+
+    return contract.placeOrder(productId, quantity, { value: totalPrice });
+  });
+}
+function createBuyerControls(product) {
+  const controls = document.createElement("div");
+  controls.className = "buyer-controls";
+
+  if (!product.active || product.stock === 0n) {
+    controls.textContent = "Product unavailable.";
+    return controls;
+  }
+
+  controls.innerHTML = `
+        <form class="buy-form">
+            <label>
+                Quantity
+                <input type="number" name="quantity"
+                       min="1" max="${product.stock}"
+                       step="1" value="1" required>
+            </label>
+
+            <p>Total: <strong class="total-price"></strong></p>
+
+            <button type="submit">Buy Product</button>
+        </form>
+    `;
+
+  const form = controls.querySelector(".buy-form");
+  const quantityInput = form.elements.namedItem("quantity");
+  const totalElement = controls.querySelector(".total-price");
+  const buyButton = form.querySelector("button");
+
+  function updateTotal() {
+    try {
+      const quantity = parseQuantity(quantityInput.value);
+
+      if (quantity > product.stock) {
+        throw new Error("Insufficient stock.");
+      }
+
+      const total = product.price * quantity;
+
+      totalElement.textContent = ethers.formatEther(total) + " ETH";
+
+      buyButton.disabled = false;
+    } catch {
+      totalElement.textContent = "Invalid quantity";
+      buyButton.disabled = true;
+    }
+  }
+
+  quantityInput.addEventListener("input", updateTotal);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    await placeOrder(product.id, quantityInput.value);
+  });
+
+  updateTotal();
+
+  return controls;
+}
+async function cancelOrder(orderId) {
+  return runTransaction((contract) => {
+    return contract.cancelOrder(orderId);
+  });
+}
+
+async function confirmReceipt(orderId) {
+  return runTransaction((contract) => {
+    return contract.confirmReceipt(orderId);
+  });
+}
+
+async function refundExpiredOrder(orderId) {
+  return runTransaction((contract) => {
+    return contract.refundExpiredOrder(orderId);
+  });
+}
+
+async function withdraw() {
+  return runTransaction((contract) => {
+    return contract.withdraw();
+  });
+}
+function createActionButton(text, action, className = "") {
+  const button = document.createElement("button");
+
+  button.type = "button";
+  button.textContent = text;
+  button.className = className;
+
+  button.addEventListener("click", action);
+
+  return button;
+}
+function createBuyerOrderControls(order, currentTime) {
+  const controls = document.createElement("div");
+  controls.className = "order-controls";
+
+  if (order.status === OrderStatus.Ordered) {
+    controls.appendChild(
+      createActionButton(
+        "Cancel Order",
+        () => cancelOrder(order.id),
+        "danger-button",
+      ),
+    );
+  }
+
+  if (order.status === OrderStatus.Delivered) {
+    controls.appendChild(
+      createActionButton("Confirm Receipt", () => confirmReceipt(order.id)),
+    );
+  }
+
+  if (
+    (order.status === OrderStatus.Confirmed ||
+      order.status === OrderStatus.Shipped) &&
+    currentTime > order.deadline
+  ) {
+    controls.appendChild(
+      createActionButton(
+        "Request Refund",
+        () => refundExpiredOrder(order.id),
+        "danger-button",
+      ),
+    );
+  }
+
+  return controls;
+}
+async function loadOrders() {
+  const contract = marketplace;
+  const account = currentAccount;
+  const currentProvider = provider;
+
+  if (!contract || !account || !currentProvider) {
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+
+  const orderCount = await contract.orderCount();
+  const latestBlock = await currentProvider.getBlock("latest");
+  const currentTime = BigInt(latestBlock.timestamp);
+
+  const isSeller = account.toLowerCase() === sellerAddress.toLowerCase();
+
+  let visibleOrders = 0;
+
+  for (let id = 1n; id <= orderCount; id++) {
+    const order = await contract.orders(id);
+
+    const isBuyer = account.toLowerCase() === order.buyer.toLowerCase();
+
+    const isCourier = account.toLowerCase() === order.courier.toLowerCase();
+
+    if (!isSeller && !isBuyer && !isCourier) {
+      continue;
+    }
+
+    visibleOrders++;
+
+    const product = await contract.products(order.productId);
+
+    const card = document.createElement("article");
+    card.className = "order-card";
+
+    const title = document.createElement("h3");
+    title.textContent = `Order #${order.id} — ${product.name}`;
+
+    const statusName = ORDER_STATUS_NAMES[Number(order.status)];
+
+    const deadline =
+      order.deadline === 0n
+        ? "Not assigned"
+        : new Date(Number(order.deadline) * 1000).toLocaleString();
+
+    const courier =
+      order.courier === ethers.ZeroAddress ? "Not assigned" : order.courier;
+
+    const details = document.createElement("div");
+
+    details.innerHTML = `
+            <p>Status: <strong>${statusName}</strong></p>
+            <p>Product ID: ${order.productId}</p>
+            <p>Quantity: ${order.quantity} units</p>
+            <p>Total price:
+                ${ethers.formatEther(order.totalPrice)} ETH
+            </p>
+            <p>Buyer: ${order.buyer}</p>
+            <p>Courier: ${courier}</p>
+            <p>Delivery deadline: ${deadline}</p>
+        `;
+
+    card.append(title, details);
+
+    if (isBuyer) {
+      card.appendChild(createBuyerOrderControls(order, currentTime));
+    }
+
+    fragment.appendChild(card);
+  }
+
+  if (visibleOrders === 0) {
+    fragment.append("No orders available.");
+  }
+
+  if (contract !== marketplace || account !== currentAccount) {
+    return;
+  }
+
+  ordersElement.replaceChildren(fragment);
+}
 connectButton.addEventListener("click", connectWallet);
 switchAccountButton.addEventListener("click", switchAccount);
 addProductForm.addEventListener("submit", addProduct);
+withdrawButton.addEventListener("click", withdraw);

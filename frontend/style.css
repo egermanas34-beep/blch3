@@ -182,3 +182,64 @@ input:focus {
 #transactionStatus {
   overflow-wrap: anywhere;
 }
+.buyer-controls {
+  border-top: 1px solid #cbd5e1;
+  padding-top: 16px;
+  margin-top: 16px;
+}
+
+.buyer-controls button {
+  width: 100%;
+}
+
+.total-price {
+  color: #172554;
+  font-size: 18px;
+}
+
+#orders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+}
+
+.order-card {
+  padding: 20px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.order-card h3 {
+  margin-top: 0;
+  color: #172554;
+}
+
+.order-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.order-controls:empty {
+  display: none;
+}
+
+.danger-button {
+  background-color: #b91c1c;
+  color: white;
+}
+
+.danger-button:hover {
+  background-color: #991b1b;
+}
+
+#withdrawFunds {
+  background-color: #15803d;
+}
+
+#withdrawFunds:hover {
+  background-color: #166534;
+}
