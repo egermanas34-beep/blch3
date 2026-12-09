@@ -117,3 +117,68 @@ button:disabled {
 [hidden] {
   display: none !important;
 }
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 15px;
+  background-color: white;
+  color: #1e293b;
+}
+
+input:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+#addProductForm {
+  max-width: 500px;
+}
+
+.seller-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-top: 1px solid #cbd5e1;
+  padding-top: 16px;
+  margin-top: 16px;
+}
+
+.seller-controls input {
+  margin-top: 6px;
+}
+
+.seller-controls button {
+  width: 100%;
+}
+
+.toggle-product {
+  background-color: transparent;
+  border: 1px solid #475569;
+  color: #475569;
+}
+
+.toggle-product:hover {
+  background-color: #e2e8f0;
+}
+
+.pending {
+  color: #a16207;
+  font-weight: bold;
+}
+
+#transactionStatus {
+  overflow-wrap: anywhere;
+}
